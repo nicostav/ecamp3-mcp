@@ -1,0 +1,6 @@
+dist
+node_modules
+ecamp3
+coverage
+package-lock.json
+AGENTS.md
