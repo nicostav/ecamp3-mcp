@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
 ### Added
 
 - Desktop extension (`.mcpb`) for Claude Desktop with an install form for the eCamp address, e-mail, password, read-only mode and allowed camps. A tag `vX.Y.Z` builds it and publishes a GitHub release whose notes are the matching changelog section; `npm run package` builds it locally.
