@@ -4,3 +4,7 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- MCP server over stdio with the read-only `list_camps` tool (camps, periods and your role).
