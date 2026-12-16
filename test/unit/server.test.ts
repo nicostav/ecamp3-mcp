@@ -398,6 +398,22 @@ describe('MCP server', () => {
     expect(text(result)).not.toMatch(/403|\/camps|GET/)
   })
 
+  it('explains a firewall page without calling it a permission problem', async () => {
+    const { client, ready } = connect({
+      '/api/camps': () =>
+        new Response('<html>Attention Required! | Cloudflare</html>', {
+          status: 403,
+          headers: { 'content-type': 'text/html' },
+        }),
+    })
+    open = client
+    await ready
+    const result = await client.callTool({ name: 'list_camps', arguments: {} })
+    expect(result.isError).toBe(true)
+    expect(text(result)).toMatch(/before sign-in/)
+    expect(text(result)).not.toMatch(/permission|403|Cloudflare/)
+  })
+
   it('does not forward unexpected errors', async () => {
     const { client, ready } = connect({
       '/api/camps': () => {

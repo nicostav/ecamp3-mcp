@@ -4,6 +4,7 @@ import { EcampClient } from '../../src/client/http.js'
 import {
   ApiError,
   AuthError,
+  BlockedError,
   RequestLimitError,
   WriteBlockedError,
 } from '../../src/client/errors.js'
@@ -28,6 +29,7 @@ interface Call {
   search: string
   cookie: string | undefined
   contentType: string | undefined
+  userAgent: string | undefined
   redirect: RequestRedirect | undefined
 }
 
@@ -53,6 +55,7 @@ class FakeEcamp {
       search: url.search,
       cookie,
       contentType: headers.get('content-type') ?? undefined,
+      userAgent: headers.get('user-agent') ?? undefined,
       redirect: init?.redirect,
     })
     const path = url.pathname.replace(/^\/api/, '')
@@ -74,6 +77,12 @@ class FakeEcamp {
     }
     if (path === '/redirect') {
       return new Response(null, { status: 302, headers: { location: 'http://evil.example/' } })
+    }
+    if (path === '/firewall') {
+      return new Response('<html><title>Attention Required! | Cloudflare</title></html>', {
+        status: 403,
+        headers: { 'content-type': 'text/html; charset=UTF-8' },
+      })
     }
     if (path === '/camps/missing') return json(404, { detail: 'Not Found', trace: ['secret'] })
     if (path === '/invalid') {
@@ -372,6 +381,14 @@ describe('request building', () => {
     expect(server.calls.at(-1)?.contentType).toBe('application/merge-patch+json')
   })
 
+  it('identifies itself with a User-Agent of its own', async () => {
+    const { server, client } = setup()
+    await client.get('/camps')
+    expect(
+      server.calls.every((c) => /^ecamp3-mcp\/\S+ \(\+https:\/\//.test(c.userAgent ?? '')),
+    ).toBe(true)
+  })
+
   it('does not follow redirects', async () => {
     const { server, client } = setup()
     await expect(client.get('/redirect')).rejects.toThrow(/redirect/i)
@@ -380,6 +397,13 @@ describe('request building', () => {
 })
 
 describe('errors', () => {
+  it('tells a firewall page from an eCamp refusal', async () => {
+    const { client } = setup()
+    const error = await client.get('/firewall').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(BlockedError)
+    expect((error as BlockedError).status).toBe(403)
+  })
+
   it('translates 422 into field-level messages', async () => {
     const { client } = setup()
     const error = await client
