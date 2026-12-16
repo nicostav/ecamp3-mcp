@@ -479,11 +479,17 @@ describe('MCP server (live)', () => {
       expect(renamed.isError, renamed.out).toBe(false)
     }, 90_000)
 
+    it('get_current_user returns the logged-in user', async () => {
+      const me = await call('get_current_user', {})
+      expect(me.isError, me.out).toBe(false)
+      expect(jsonOf(me.out).name).toBeTruthy()
+    }, 60_000)
+
     it('assign_responsible makes a member responsible for an activity', async () => {
       const done = await call('assign_responsible', {
         camp: 'mcp-test-camp',
         activity: 'mcp-test-act',
-        person: 'test@example.com',
+        person: 'me',
         confirm: true,
       })
       expect(done.isError, done.out).toBe(false)

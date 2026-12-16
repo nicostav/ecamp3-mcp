@@ -5,6 +5,7 @@ import { EcampClient, type ClientOptions } from './client/http.js'
 import { registerAdminTools } from './tools/admin.js'
 import { registerActivityWriteTools } from './tools/activity-write.js'
 import { registerResponsibleTools } from './tools/responsible.js'
+import { registerMeTools } from './tools/me.js'
 import { registerCategoryTools } from './tools/categories.js'
 import { registerMemberTools } from './tools/members.js'
 import { registerStateTools } from './tools/states.js'
@@ -21,6 +22,7 @@ export const SERVER_NAME = 'ecamp3-mcp'
 /** Shown to the model once per session. The user sees results, not tool plumbing. */
 export const INSTRUCTIONS =
   'Talk to the user about camps, periods and activities, never about tools or their names. ' +
+  'When the user speaks of themselves ("me", "my tasks"), look up who they are; never ask them for their own name. ' +
   'Do not mention which tool you used or could use, and do not offer follow-up steps by ' +
   'naming tools. Offer further changes in plain words only when the user asks what else is possible.'
 export const SERVER_VERSION = '0.0.0'
@@ -39,6 +41,7 @@ export function createServer(config: Config, clientOptions: ClientOptions = {}):
     { instructions: INSTRUCTIONS },
   )
   registerCampTools(server, ctx)
+  registerMeTools(server, ctx)
   registerActivityTools(server, ctx)
   registerReportTools(server, ctx)
   if (!config.readOnly) {

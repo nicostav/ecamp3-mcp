@@ -220,6 +220,7 @@ describe('MCP server', () => {
       'get_camp_members',
       'get_camp_overview',
       'get_checklist_coverage',
+      'get_current_user',
       'get_day_responsibles',
       'get_schedule',
       'list_activities',

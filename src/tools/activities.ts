@@ -285,7 +285,7 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
         responsible: z
           .string()
           .optional()
-          .describe('Only activities this person is responsible for'),
+          .describe('Only activities this person is responsible for (part of a name)'),
       },
       annotations: readOnly,
     },

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Read tool `get_current_user`: the name and e-mail address of the logged-in user, so "me" and "my tasks" need no name. `assign_responsible` accepts "me" as the person.
 - Write tool `assign_responsible`: make a camp member responsible for an activity.
 - Write tools `create_activity`, `update_activity` and `schedule_activity`: create an activity with a category and time slot, change its title, location, category or state, and add or move time slots.
 - `create_camp` takes further periods (`morePeriods`, e.g. a preparation day), names the main period "Hauptlager" when no name is given, and only asks for required details.

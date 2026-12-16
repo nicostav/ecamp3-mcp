@@ -349,3 +349,7 @@ Add a time slot to an activity or move one. Asks for camp, activity, add or move
 ### `assign_responsible`
 
 Make a camp member responsible for an activity, in addition to those already responsible. Asks for a missing camp, activity and person (name or e-mail address). Reports when the person already is responsible. Written after confirmation. Removing a responsible person is not possible.
+
+### `get_current_user`
+
+The name and e-mail address (when eCamp shares it) of the logged-in user. Used when the user speaks of themselves, e.g. to list the activities they are responsible for with `list_activities` and its `responsible` filter. `assign_responsible` also accepts "me" as the person.

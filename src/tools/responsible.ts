@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { ActivityResponsible } from '../client/types.js'
 import { confirmWrite, choice, fillIn, text } from './flow.js'
 import { loadMembers, memberLabel, resolveMember } from './members.js'
+import { isMe, loadCurrentUser } from './me.js'
 import { pickActivity } from './programme.js'
 import { campLabel } from './resolve.js'
 import { dataResult, runTool, textResult, type ToolContext } from './result.js'
@@ -15,14 +16,17 @@ export function registerResponsibleTools(server: McpServer, ctx: ToolContext): v
       description:
         'Make a member of the camp responsible for an activity, in addition to those who ' +
         'already are. Use it when the user wants to give an activity to a person or add a ' +
-        'person to it. The person is given by name or e-mail address. Call it right away: it ' +
+        'person to it. The person is given by name or e-mail address; "me" means the user themselves. Call it right away: it ' +
         'asks the user for the camp, the activity and the person when missing, so do not ask ' +
         'in the chat beforehand. Pass only what the user said. Nothing is changed until the ' +
         'user has confirmed the summary shown.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2027"'),
         activity: z.string().optional().describe('Title of the activity'),
-        person: z.string().optional().describe('Name or e-mail address of the camp member'),
+        person: z
+          .string()
+          .optional()
+          .describe('Name or e-mail address of the camp member, or "me"'),
         confirm: z
           .boolean()
           .optional()
@@ -53,7 +57,10 @@ export function registerResponsibleTools(server: McpServer, ctx: ToolContext): v
 
         const members = (await loadMembers(ctx, camp.id)).filter((m) => m.status === 'established')
         if (members.length === 0) return textResult('This camp has no members.')
-        let member = text(person) ? resolveMember(text(person)!, members) : undefined
+        const who = text(person)
+        let member = who
+          ? resolveMember(isMe(who) ? (await loadCurrentUser(ctx)).name : who, members)
+          : undefined
         if (!member) {
           const options = members.map(memberLabel)
           const more = await fillIn(
