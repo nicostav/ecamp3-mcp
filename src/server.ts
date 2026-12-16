@@ -4,6 +4,7 @@ import { HalClient } from './client/hal.js'
 import { EcampClient, type ClientOptions } from './client/http.js'
 import { registerAdminTools } from './tools/admin.js'
 import { registerActivityWriteTools } from './tools/activity-write.js'
+import { registerContentWriteTools } from './tools/content-write.js'
 import { registerResponsibleTools } from './tools/responsible.js'
 import { registerMeTools } from './tools/me.js'
 import { registerCategoryTools } from './tools/categories.js'
@@ -54,6 +55,7 @@ export function createServer(config: Config, clientOptions: ClientOptions = {}):
     registerMemberTools(server, ctx)
     registerActivityWriteTools(server, ctx)
     registerResponsibleTools(server, ctx)
+    registerContentWriteTools(server, ctx)
   }
   return server
 }

@@ -213,6 +213,10 @@ describe('MCP server', () => {
       'schedule_activity',
       'assign_responsible',
       'remove_responsible',
+      'add_text_section',
+      'update_text_section',
+      'update_storyboard',
+      'add_material_item',
     ])
     expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',

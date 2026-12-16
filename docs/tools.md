@@ -357,3 +357,19 @@ The name and e-mail address (when eCamp shares it) of the logged-in user. Used w
 ### `remove_responsible`
 
 Take a person off the responsible people of an activity. Asks for a missing camp, activity and person (a name from the activity's responsible people, or "me"). Written after confirmation. Like every write it is refused in read-only mode and for camps outside `ECAMP_ALLOWED_CAMPS`.
+
+### `add_text_section`
+
+Add a new text block (heading and text) to an activity. Asks for a missing camp, activity and text. The heading is optional (default "Notes", at most 32 characters). The text is Markdown and goes into the first slot of the activity's layout, after the existing content. The stored text is read back; if eCamp changed it, the result says so and shows the stored version. Written after confirmation.
+
+### `update_text_section`
+
+Replace or extend (`mode`: `replace` or `append`) the text of an existing text block, e.g. "Notes" or "Storycontext". Asks for a missing camp, activity, block and text; the block is chosen by name. The summary shows the old and new text. The stored text is read back and differences are reported. Written after confirmation.
+
+### `update_storyboard`
+
+Add a row to the storyboard of an activity (`action` `add`, the default) or change one (`change`, `row` counted from 1). A row has a time, a program (Markdown) and a responsible (free text). The empty first row of a new storyboard is filled instead of adding below it. Details the user wants to set without a value go in `askFor`. The result lists all rows. The activity must already have a storyboard. Written after confirmation.
+
+### `add_material_item`
+
+Add an item (article, optional quantity and unit) to the material of an activity, in one of the camp's material lists. Asks for a missing camp, activity, article and, when the camp has several lists, the list. A material block is added to the activity when it has none. Written after confirmation.

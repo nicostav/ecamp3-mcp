@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Write tools `add_text_section`, `update_text_section`, `update_storyboard` and `add_material_item`: add a text block, change or extend one, add or change a storyboard row, and add an item to the material of an activity. Text written to eCamp is read back and differences are reported.
 - Write tool `remove_responsible`: take a person off the responsible people of an activity. It is the only delete this server performs.
 - Read tool `get_current_user`: the name and e-mail address of the logged-in user, so "me" and "my tasks" need no name. `assign_responsible` accepts "me" as the person.
 - Write tool `assign_responsible`: make a camp member responsible for an activity.

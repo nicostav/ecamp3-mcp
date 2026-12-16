@@ -504,6 +504,130 @@ describe('MCP server (live)', () => {
       expect(jsonOf(removed.out).responsible).toHaveLength(0)
     }, 60_000)
 
+    it('content tools add and change text, storyboard rows and material', async () => {
+      const base = { camp: 'mcp-test-camp', activity: 'mcp-test-act' }
+      const added = await call('add_text_section', {
+        ...base,
+        title: 'Ablauf',
+        text: 'Erste **Zeile**\n\n- eins\n- zwei',
+        confirm: true,
+      })
+      expect(added.isError, added.out).toBe(false)
+      const changed = await call('update_text_section', {
+        ...base,
+        section: 'Ablauf',
+        text: 'Noch ein Absatz',
+        mode: 'append',
+        confirm: true,
+      })
+      expect(changed.isError, changed.out).toBe(false)
+      expect(jsonOf(changed.out).text).toContain('Noch ein Absatz')
+      const board = await call('update_storyboard', {
+        ...base,
+        time: '09:00',
+        program: 'Begrüssung',
+        responsible: 'Anna',
+        confirm: true,
+      })
+      expect(board.out).toContain('This activity has no storyboard.')
+
+      // The test camp has no template, so the storyboard is created directly.
+      const api = config.apiUrl
+      const login = await fetch(`${api}/authentication_token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: 'test@example.com', password: 'test' }),
+      })
+      const cookie = login.headers
+        .getSetCookie()
+        .map((c) => c.split(';')[0])
+        .join('; ')
+      const get = async (path: string) =>
+        (await (await fetch(`${api}${path}`, { headers: { Cookie: cookie } })).json()) as {
+          _embedded: {
+            items: {
+              title: string
+              name: string
+              _links: Record<string, { href: string }> & {
+                self: { href: string }
+                rootContentNode: { href: string }
+              }
+            }[]
+          }
+        }
+      const payload = /jwt_hp=[^.]*\.([^.;]+)/.exec(cookie)?.[1] ?? ''
+      const user = (JSON.parse(Buffer.from(payload, 'base64url').toString()) as { user: string })
+        .user
+      const camp = (
+        await get(`/camps?campCollaborator=${encodeURIComponent(user)}`)
+      )._embedded.items.find((c) => c.title === 'mcp-test-camp')!
+      const activity = (
+        await get(`/activities?camp=${encodeURIComponent(camp._links.self.href)}`)
+      )._embedded.items.find((a) => a.title === 'mcp-test-act')!
+      const type = (await get('/content_types'))._embedded.items.find(
+        (t) => t.name === 'Storyboard',
+      )!
+      const made = await fetch(`${api}/content_node/storyboards`, {
+        method: 'POST',
+        headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          parent: activity._links.rootContentNode.href,
+          slot: '1',
+          position: 9,
+          contentType: type._links.self.href,
+          data: {
+            sections: {
+              'c1c0a1a2-0000-4000-8000-000000000001': {
+                column1: '',
+                column2Html: '',
+                column3: '',
+                position: 0,
+              },
+            },
+          },
+        }),
+      })
+      expect(made.ok, await made.clone().text()).toBe(true)
+
+      const row = await call('update_storyboard', {
+        ...base,
+        time: '09:00',
+        program: 'Begrüssung',
+        responsible: 'Anna',
+        confirm: true,
+      })
+      expect(row.isError, row.out).toBe(false)
+      const second = await call('update_storyboard', {
+        ...base,
+        program: 'Spiel',
+        time: '10:00',
+        confirm: true,
+      })
+      expect(jsonOf(row.out).storyboard).toHaveLength(1)
+      expect(jsonOf(second.out).storyboard).toHaveLength(2)
+      const edit = await call('update_storyboard', {
+        ...base,
+        action: 'change',
+        row: 1,
+        responsible: 'Ben',
+        confirm: true,
+      })
+      expect(jsonOf(edit.out).storyboard[0]).toMatchObject({
+        program: 'Begrüssung',
+        responsible: 'Ben',
+      })
+
+      const material = await call('add_material_item', {
+        ...base,
+        article: 'Seil',
+        quantity: 10,
+        unit: 'm',
+        list: 'Baumarkt',
+        confirm: true,
+      })
+      expect(material.isError, material.out).toBe(false)
+    }, 90_000)
+
     it('create_camp creates a preparation day as a second period', async () => {
       const created = await call('create_camp', {
         title: 'mcp-test-prep',

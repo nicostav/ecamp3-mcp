@@ -15,13 +15,13 @@ const records = (value: unknown): Data[] =>
   Array.isArray(value) ? value.filter((v): v is Data => typeof v === 'object' && v !== null) : []
 
 /** The node class from its link: `/api/content_node/single_texts/ab12` is `single_texts`. */
-function kindOf(node: ContentNode): string {
+export function kindOf(node: ContentNode): string {
   const parts = (linkHref(node, 'self') ?? '').split('/')
   return parts[parts.length - 2] ?? ''
 }
 
 /** Heading for a node: its own name, else its content type (`SafetyConsiderations` → `Safety Considerations`). */
-function labelOf(node: ContentNode): string {
+export function labelOf(node: ContentNode): string {
   return (node.instanceName || node.contentTypeName || '')
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
