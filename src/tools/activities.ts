@@ -160,6 +160,8 @@ export interface CampData {
   campIri: string
   categories: Category[]
   activities: ActivityInfo[]
+  /** Display names of the established members (also those without any activity). */
+  members: string[]
   role: string | undefined
 }
 
@@ -186,6 +188,10 @@ export async function loadCampDataFor(
     campIri,
     categories: categories.items,
     activities: buildActivities(activities.items, categories.items, collaborations.items),
+    members: collaborations.items
+      .filter((c) => c.status === 'established')
+      .map((c) => embeddedOne<User>(c, 'user')?.displayName)
+      .filter((name): name is string => Boolean(name)),
     role: rolesByCamp(collaborations.items, me).get(camp.id),
   }
 }

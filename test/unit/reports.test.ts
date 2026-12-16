@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { programStats } from '../../src/reports/program.js'
+import { responsibilityReport } from '../../src/reports/responsibility.js'
 import type { ActivityInfo } from '../../src/tools/activities.js'
 
 const act = (
@@ -71,5 +72,51 @@ describe('programStats', () => {
       byCategory: [],
       byDay: [],
     })
+  })
+})
+
+describe('responsibilityReport', () => {
+  const withPeople = (a: ActivityInfo, ...people: string[]): ActivityInfo => ({
+    ...a,
+    responsible: people,
+  })
+  const [game, lunch, hike, idea, other] = activities as [
+    ActivityInfo,
+    ActivityInfo,
+    ActivityInfo,
+    ActivityInfo,
+    ActivityInfo,
+  ]
+  const assigned = [
+    withPeople(game, 'Anna', 'Ben'),
+    withPeople(lunch, 'Ben'),
+    withPeople(hike, 'Anna'),
+    idea,
+    other,
+  ]
+
+  it('counts activities and hours per person, most hours first', () => {
+    const report = responsibilityReport(assigned, ['Anna', 'Ben', 'Cleo'])
+    expect(report.people.map((p) => [p.person, p.activities, p.hours])).toEqual([
+      ['Anna', 2, 6.5],
+      ['Ben', 2, 3],
+    ])
+    expect(report.people[0]?.byCategory).toEqual({ 'LS Lagersport': 6.5 })
+    expect(report.people[1]?.list).toEqual([
+      { title: 'Game', start: '2027-07-12 09:00' },
+      { title: 'Lunch', start: '2027-07-12 12:00' },
+    ])
+  })
+
+  it('lists members without activities and unassigned activities', () => {
+    const report = responsibilityReport(assigned, ['Anna', 'Ben', 'Cleo'])
+    expect(report.withoutActivities).toEqual(['Cleo'])
+    expect(report.unassigned).toEqual({ activities: 2, hours: 1, titles: ['Idea', 'Other'] })
+  })
+
+  it('filters people by part of a name, case-insensitive', () => {
+    const report = responsibilityReport(assigned, ['Anna', 'Ben', 'Cleo'], 'an')
+    expect(report.people.map((p) => p.person)).toEqual(['Anna'])
+    expect(report.withoutActivities).toEqual([])
   })
 })

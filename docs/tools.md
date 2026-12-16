@@ -98,3 +98,15 @@ Programme time per category and per day.
 | Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations)                                                                |
 
 A time slot counts for the day it starts on, in the times eCamp returns. Activities without a time slot are only counted in `withoutSchedule`. `from` and `to` limit the days (inclusive).
+
+### `responsibility_report`
+
+Activities and programme hours per person in one camp.
+
+|          |                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string), `person` (string, optional: part of a name)                                                                                        |
+| Output   | `people` (activities, hours, hours per category, activity list with start), `withoutActivities` (members), `unassigned` (activities, hours, titles) |
+| Requests | 5 (camps, periods, activities, categories, collaborations)                                                                                          |
+
+The hours of an activity count in full for each of its responsible people, so the sum over people can exceed the programme hours. People are sorted by hours. `person` limits `people` and `withoutActivities` to matching names.

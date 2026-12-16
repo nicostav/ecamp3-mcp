@@ -108,4 +108,13 @@ describe('MCP server (live)', () => {
     expect(json.byDay.length).toBeGreaterThan(0)
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
+
+  it('responsibility_report lists people with their hours', async () => {
+    const { isError, out } = await call('responsibility_report', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(Array.isArray(json.people)).toBe(true)
+    expect(json.unassigned.activities).toBeGreaterThanOrEqual(0)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
 })

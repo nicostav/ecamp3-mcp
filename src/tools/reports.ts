@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { programStats } from '../reports/program.js'
+import { responsibilityReport } from '../reports/responsibility.js'
 import { loadCampDataFor } from './activities.js'
 import { loadCamps } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
@@ -46,6 +47,35 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
             : `Programme statistics of ${reports.length} camps.`,
           reports.length === 1 ? reports[0] : reports,
         )
+      }),
+  )
+
+  server.registerTool(
+    'responsibility_report',
+    {
+      title: 'Responsibilities per person',
+      description:
+        'For one camp: how many activities and how many programme hours each person is ' +
+        'responsible for, split by category, with the activities listed. Also shows members ' +
+        'without any activity and the activities that nobody is responsible for. Optional ' +
+        '"person" (part of a name) limits the report to matching people. The hours of an ' +
+        'activity count in full for each of its responsible people.',
+      inputSchema: {
+        camp: z.string().min(1).describe('Name or title of the camp, e.g. "Sola 2025"'),
+        person: z.string().min(1).optional().describe('Part of a name, e.g. "Anna"'),
+      },
+      annotations: readOnly,
+    },
+    ({ camp: query, person }) =>
+      runTool(ctx, async () => {
+        const me = await ctx.client.currentUserIri()
+        const camp = resolveCamp(query, await loadCamps(ctx, me))
+        const { activities, members } = await loadCampDataFor(ctx, camp, me)
+        const report = responsibilityReport(activities, members, person)
+        return dataResult(`Responsibilities of ${report.people.length} people.`, {
+          camp: campLabel(camp),
+          ...report,
+        })
       }),
   )
 }
