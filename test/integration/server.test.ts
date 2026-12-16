@@ -71,6 +71,9 @@ describe('MCP server (live)', () => {
     expect(json.periods[0].days).toBeGreaterThan(0)
     expect(json.activities).toBeGreaterThan(0)
     expect(json.byCategory.length).toBeGreaterThan(0)
+    expect(json.members).toBeGreaterThan(0)
+    expect(json.daysWithoutResponsible).toBeGreaterThanOrEqual(0)
+    expect(json.materialItems).toBeGreaterThanOrEqual(0)
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
 

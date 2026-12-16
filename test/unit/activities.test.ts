@@ -240,6 +240,13 @@ const campRoutes = (): Record<string, Handler> => ({
   '/api/activities': () => collection(activities),
   '/api/categories': () => collection(categories),
   '/api/comments': () => collection([]),
+  '/api/days': () =>
+    collection([
+      { id: 'd1', _links: {}, _embedded: { dayResponsibles: [] } },
+      { id: 'd2', _links: {}, _embedded: { dayResponsibles: [] } },
+      { id: 'd3', _links: {}, _embedded: { dayResponsibles: [{ id: 'r1', _links: {} }] } },
+    ]),
+  '/api/material_items': () => collection([{ id: 'm1' }, { id: 'm2' }, { id: 'm3' }]),
   '/api/camp_collaborations': () =>
     collection([
       ...collaborations,
@@ -268,6 +275,9 @@ describe('activity tools', () => {
       periods: [{ description: 'Akademie', start: '2027-07-12', end: '2027-07-14', days: 3 }],
       activities: 3,
       withoutSchedule: 1,
+      members: 2,
+      daysWithoutResponsible: 2, // the third day has an invited person only
+      materialItems: 3,
     })
     expect(JSON.stringify(json)).not.toContain('"id"')
   })

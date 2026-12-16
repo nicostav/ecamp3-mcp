@@ -47,11 +47,11 @@ Use it for questions like "who is in camp Sola 2025?".
 
 Summary of one camp.
 
-|          |                                                                                                                                                                                                                                        |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Input    | `camp` (string): name or title                                                                                                                                                                                                         |
-| Output   | `name`, `title`, `motto`, `yourRole`, `periods` (with `days`), `categories`, `activities` (count), `withoutSchedule` (activities without a time slot), `byCategory` (count and scheduled hours), `progress` (count per progress label) |
-| Requests | 5 (camps, periods, activities, categories, collaborations)                                                                                                                                                                             |
+|          |                                                                                                                                                                                                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string): name or title                                                                                                                                                                                                                                                                                       |
+| Output   | `name`, `title`, `motto`, `yourRole`, `periods` (with `days`), `members` (count), `daysWithoutResponsible` (count), `materialItems` (count), `categories`, `activities` (count), `withoutSchedule` (activities without a time slot), `byCategory` (count and scheduled hours), `progress` (count per progress label) |
+| Requests | 7 (camps, periods, activities, categories, collaborations, days, material items)                                                                                                                                                                                                                                     |
 
 Use it for questions like "how is the programme of Sola 2025 split up?".
 
@@ -63,11 +63,11 @@ The activities (blocks) of one camp, sorted by start time; activities without a 
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Input        | `camp` (string); optional filters `category` (short name like `LS`, or name), `date` (`YYYY-MM-DD`, matches any time slot starting that day), `responsible` (part of a person's name). Filters combine with "and" |
 | Output       | per activity: `title`, `category`, `location`, `progress`, `schedule` (`number`, `start`, `end` as `YYYY-MM-DD HH:mm`), `responsible` (names)                                                                     |
-| Requests     | 5 (camps, periods, activities, categories, collaborations)                                                                                                                                                        |
+| Requests     | 7 (camps, periods, activities, categories, collaborations, days, material items)                                                                                                                                  |
 | Errors       | an unknown `category` returns the camp's categories                                                                                                                                                               |
 | Not included | content of the activities (see `get_activity`)                                                                                                                                                                    |
 
-Times are shown as eCamp returns them, without converting the time zone.
+Times are shown as eCamp returns them: eCamp stores the wall-clock time and its own interface shows it unchanged, so nothing is converted to a time zone.
 
 ### `get_activity`
 
@@ -107,7 +107,7 @@ Activities and programme hours per person in one camp.
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Input    | `camp` (string), `person` (string, optional: part of a name)                                                                                        |
 | Output   | `people` (activities, hours, hours per category, activity list with start), `withoutActivities` (members), `unassigned` (activities, hours, titles) |
-| Requests | 5 (camps, periods, activities, categories, collaborations)                                                                                          |
+| Requests | 7 (camps, periods, activities, categories, collaborations, days, material items)                                                                    |
 
 The hours of an activity count in full for each of its responsible people, so the sum over people can exceed the programme hours. People are sorted by hours. `person` limits `people` and `withoutActivities` to matching names.
 
@@ -131,7 +131,7 @@ Material of one camp, added up.
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Input    | `camp` (string), `list` (string, optional: name of a material list, e.g. `Coop`)                                                                       |
 | Output   | `rows` per article and unit: `quantity` (sum), `withoutQuantity` (entries without a quantity), `entries`, `lists`, `activities`; and `entries` (total) |
-| Requests | 5 (camps, periods, activities, categories, collaborations) plus 3 (material items, material lists, content nodes)                                      |
+| Requests | 7 (camps, periods, activities, categories, collaborations, days, material items) plus 3 (material items, material lists, content nodes)                |
 
 Articles are matched case-insensitively and entries with different units stay separate rows. Entries without an article are skipped. An unknown list name returns the camp's lists. Entries that belong to a list but to no activity (for example a packing list) have an empty `activities`.
 
@@ -143,7 +143,7 @@ The programme of one camp as a timeline.
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Input    | `camp` (string), `date` (`YYYY-MM-DD`, optional: one day only)                                                                           |
 | Output   | `days`, each with `date` and `slots` in time order: `start`, `end`, `title`, `number`, `category`, `location`, `progress`, `responsible` |
-| Requests | 5 (camps, periods, activities, categories, collaborations)                                                                               |
+| Requests | 7 (camps, periods, activities, categories, collaborations, days, material items)                                                         |
 
 One entry per time slot: an activity with several slots appears once per slot, on the day the slot starts. `end` has a date when it is on another day. Activities without a time slot are left out; `list_activities` and `find_incomplete_activities` show them.
 

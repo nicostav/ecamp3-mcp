@@ -9,6 +9,8 @@ import type {
   CampCollaboration,
   Comment,
   ContentNode,
+  Day,
+  MaterialItem,
   MaterialList,
   ProgressLabel,
   ScheduleEntry,
@@ -34,8 +36,8 @@ export interface ActivityInfo {
   iri: string | undefined
 }
 
-// VERIFY: eCamp returns schedule entry times with an offset; they are shown as written, without
-// converting to another time zone.
+// eCamp stores the wall-clock time of a schedule entry as if it were UTC and its own interface
+// shows it unchanged (`dayjs.utc`); the times are therefore shown as written, never converted.
 const clock = (iso: string): string => iso.slice(0, 16).replace('T', ' ')
 const minutesBetween = (start: string, end: string): number =>
   Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 60000))
@@ -219,7 +221,8 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
     {
       title: 'Overview of a camp',
       description:
-        'Summary of one camp: motto, periods with number of days, the categories with number of ' +
+        'Summary of one camp: motto, periods with number of days, number of members, days without ' +
+        'a responsible person, number of material items, the categories with number of ' +
         'activities and scheduled hours, and how many activities have which progress label. ' +
         'The camp is given by its name or title, e.g. "Sola 2025".',
       inputSchema: { camp: campField },
@@ -227,7 +230,17 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
     },
     ({ camp: query }) =>
       runTool(ctx, async () => {
-        const { camp, categories, activities, role } = await loadCampData(ctx, query)
+        const { camp, campIri, categories, activities, members, role } = await loadCampData(
+          ctx,
+          query,
+        )
+        const [days, material] = await Promise.all([
+          ctx.hal.getCollection<Day>('/days', { 'period.camp': campIri }),
+          ctx.hal.getCollection<MaterialItem>('/material_items', { camp: campIri }),
+        ])
+        const withoutResponsible = days.items.filter(
+          (d) => embeddedMany(d, 'dayResponsibles').length === 0,
+        )
         return dataResult('Camp overview.', {
           name: campLabel(camp),
           title: camp.title,
@@ -239,6 +252,9 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
             end: p.end,
             days: daysBetween(p.start, p.end),
           })),
+          members: members.length,
+          daysWithoutResponsible: withoutResponsible.length,
+          materialItems: material.items.length,
           categories: categories.map((c) => `${c.short} ${c.name}`),
           ...summarizeProgram(activities, categories),
         })
