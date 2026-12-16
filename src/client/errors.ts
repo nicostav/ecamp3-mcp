@@ -31,6 +31,9 @@ export class ApiError extends EcampError {
   }
 }
 
+/** The request never reached eCamp: a firewall or proxy in front of it answered with a web page. */
+export class BlockedError extends ApiError {}
+
 const MAX_DETAIL = 300
 
 function asRecord(value: unknown): Record<string, unknown> {

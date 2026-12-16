@@ -12,6 +12,8 @@ Unofficial project; not developed or endorsed by the eCamp team.
 
 If you sign in to eCamp with MiData or Google, set a password in your eCamp profile first and use it here. Optional settings: _Read only_ turns off every tool that changes data; _Allowed camps_ limits changes to the camps you list.
 
+If eCamp is protected against automated access and answers with a refusal before sign-in, the operators of that eCamp have to allow this client (it identifies itself as `ecamp3-mcp/<version>`).
+
 Changes are only written after you have confirmed a summary. Build the file yourself with `npm run package`.
 
 ## Usage with OpenCode

@@ -1,7 +1,15 @@
 import type { Config } from '../config.js'
 import { CookieJar } from './cookies.js'
 import { readUserIri } from './jwt.js'
-import { ApiError, AuthError, RequestLimitError, WriteBlockedError, toApiError } from './errors.js'
+import {
+  ApiError,
+  AuthError,
+  BlockedError,
+  RequestLimitError,
+  WriteBlockedError,
+  toApiError,
+} from './errors.js'
+import { USER_AGENT } from '../version.js'
 
 export type QueryValue = string | number | boolean | readonly (string | number | boolean)[]
 
@@ -260,7 +268,10 @@ export class EcampClient {
     this.budget.used++
 
     const url = this.buildUrl(path, options.query)
-    const headers: Record<string, string> = { Accept: 'application/hal+json' }
+    const headers: Record<string, string> = {
+      Accept: 'application/hal+json',
+      'User-Agent': USER_AGENT,
+    }
     const cookie = this.jar.headerFor(url)
     if (cookie) headers.Cookie = cookie
     let body: string | undefined
@@ -292,6 +303,13 @@ export class EcampClient {
       throw new ApiError(
         `Unexpected redirect (${response.status}) for ${method} ${path}.`,
         response.status,
+      )
+    }
+    // eCamp answers errors with JSON. A web page instead comes from a firewall or proxy in front.
+    if (response.status === 403 && (response.headers.get('content-type') ?? '').includes('html')) {
+      throw new BlockedError(
+        `Blocked (403) before reaching eCamp for ${method} ${path}: a firewall answered with a web page.`,
+        403,
       )
     }
     return { status: response.status, body: await this.parseBody(response) }

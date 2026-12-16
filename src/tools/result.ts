@@ -5,6 +5,7 @@ import type { HalClient } from '../client/hal.js'
 import {
   ApiError,
   AuthError,
+  BlockedError,
   LookupError,
   RequestLimitError,
   WriteBlockedError,
@@ -47,6 +48,9 @@ function userMessage(error: unknown): string {
   }
   if (error instanceof RequestLimitError) {
     return 'This request was too large to answer in one go. Ask for a smaller part, for example one day or one category.'
+  }
+  if (error instanceof BlockedError) {
+    return 'eCamp refused the connection before sign-in. The address may be protected against automated access, so this setup cannot reach it.'
   }
   if (error instanceof ApiError) {
     if (error.status === 422) {
