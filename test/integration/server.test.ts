@@ -479,6 +479,17 @@ describe('MCP server (live)', () => {
       expect(renamed.isError, renamed.out).toBe(false)
     }, 90_000)
 
+    it('assign_responsible makes a member responsible for an activity', async () => {
+      const done = await call('assign_responsible', {
+        camp: 'mcp-test-camp',
+        activity: 'mcp-test-act',
+        person: 'test@example.com',
+        confirm: true,
+      })
+      expect(done.isError, done.out).toBe(false)
+      expect(jsonOf(done.out).responsible).toHaveLength(1)
+    }, 60_000)
+
     it('create_camp creates a preparation day as a second period', async () => {
       const created = await call('create_camp', {
         title: 'mcp-test-prep',

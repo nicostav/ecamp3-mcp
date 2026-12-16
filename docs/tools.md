@@ -345,3 +345,7 @@ Change the title, location, category or state of an activity. Missing camp and a
 ### `schedule_activity`
 
 Add a time slot to an activity or move one. Asks for camp, activity, add or move, which slot (when several) and the new start and end. The start must be inside a period. Written after confirmation.
+
+### `assign_responsible`
+
+Make a camp member responsible for an activity, in addition to those already responsible. Asks for a missing camp, activity and person (name or e-mail address). Reports when the person already is responsible. Written after confirmation. Removing a responsible person is not possible.

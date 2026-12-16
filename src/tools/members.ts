@@ -86,7 +86,7 @@ export function resolveMember<T extends Pick<MemberEntry, 'name' | 'email'>>(
   return hit
 }
 
-const loadMembers = async (ctx: ToolContext, campId: string): Promise<MemberEntry[]> => {
+export const loadMembers = async (ctx: ToolContext, campId: string): Promise<MemberEntry[]> => {
   const campIri = ctx.hal.iris.toIri(`/camps/${campId}`)
   const [collaborations, profiles] = await Promise.all([
     ctx.hal.getCollection<CampCollaboration>('/camp_collaborations', { camp: campIri }),
