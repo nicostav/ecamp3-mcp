@@ -14,4 +14,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Failed tool calls return a short plain message (no status codes, paths or setting names); technical details go to stderr only.
 - Report tool `program_stats`: programme hours per category and day, for one camp or all your camps.
 - Report tool `responsibility_report`: activities and hours per person, members without activities and unassigned activities.
+- Report tool `find_incomplete_activities`: activities without responsible, time slot or content, optionally by progress label.
 - Read tools `get_camp_overview`, `list_activities` (filters: category, date, responsible) and `get_activity` (details and content as Markdown).

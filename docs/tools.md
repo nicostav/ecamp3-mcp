@@ -110,3 +110,15 @@ Activities and programme hours per person in one camp.
 | Requests | 5 (camps, periods, activities, categories, collaborations)                                                                                          |
 
 The hours of an activity count in full for each of its responsible people, so the sum over people can exceed the programme hours. People are sorted by hours. `person` limits `people` and `withoutActivities` to matching names.
+
+### `find_incomplete_activities`
+
+Activities that still miss something.
+
+|          |                                                                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string, optional: all your camps when left out), `checks` (optional: `no responsible`, `no time slot`, `no content`; default all), `progress` (optional: a progress label, or `none`) |
+| Output   | per camp: `checked` (number of activities) and `incomplete` (title, category, progress, start, `missing`)                                                                                     |
+| Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations), plus 1 per camp for the content when `no content` is checked                                                     |
+
+An activity has no content when none of its texts, storyboards, selections or material is filled in. Content types that are not rendered (such as checklists) count as content. `progress` is compared case-insensitively.

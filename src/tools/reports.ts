@@ -1,8 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { CHECKS, findIncomplete } from '../reports/incomplete.js'
 import { programStats } from '../reports/program.js'
 import { responsibilityReport } from '../reports/responsibility.js'
+import { linkHref } from '../client/hal.js'
+import type { ContentNode } from '../client/types.js'
 import { loadCampDataFor } from './activities.js'
+import { renderContent } from './content.js'
 import { loadCamps } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
 import { dataResult, runTool, type ToolContext } from './result.js'
@@ -76,6 +80,78 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
           camp: campLabel(camp),
           ...report,
         })
+      }),
+  )
+
+  server.registerTool(
+    'find_incomplete_activities',
+    {
+      title: 'Activities that are not finished',
+      description:
+        'Finds unfinished or incomplete activities, i.e. those that still miss something: no ' +
+        'responsible person, no time slot or no content. Use it to see what is still open or ' +
+        'needs work, instead of reading the whole activity list. Give a camp by name, or leave it out to check all your camps. Optional ' +
+        '"checks" limits what is looked for, optional "progress" keeps only activities with ' +
+        'that progress label (or "none" for activities without one).',
+      inputSchema: {
+        camp: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Name or title of the camp, e.g. "Sola 2025". Leave out for all your camps'),
+        checks: z
+          .array(z.enum(CHECKS))
+          .optional()
+          .describe(
+            'What to look for: "no responsible", "no time slot", "no content". Default: all',
+          ),
+        progress: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Only activities with this progress label, e.g. "Draft", or "none"'),
+      },
+      annotations: readOnly,
+    },
+    ({ camp: query, checks, progress }) =>
+      runTool(ctx, async () => {
+        const me = await ctx.client.currentUserIri()
+        const all = await loadCamps(ctx, me)
+        const camps = query ? [resolveCamp(query, all)] : all
+        const reports = []
+        for (const camp of camps) {
+          const { activities, campIri } = await loadCampDataFor(ctx, camp, me)
+          const hasContent = new Map<string, boolean>()
+          // The content check needs the content of all activities; skip the request if not asked.
+          if (!checks?.length || checks.includes('no content')) {
+            const nodes = await ctx.hal.getCollection<ContentNode>('/content_nodes', {
+              camp: campIri,
+            })
+            const byRoot = new Map<string, ContentNode[]>()
+            for (const node of nodes.items) {
+              const root = linkHref(node, 'root') ?? linkHref(node, 'self') ?? ''
+              byRoot.set(root, [...(byRoot.get(root) ?? []), node])
+            }
+            for (const [root, group] of byRoot) {
+              const rendered = renderContent(group)
+              hasContent.set(root, rendered.markdown !== '' || rendered.notShown.length > 0)
+            }
+            // An activity without any node has no content either.
+            for (const a of activities) {
+              if (a.root && !hasContent.has(a.root)) hasContent.set(a.root, false)
+            }
+          }
+          reports.push({
+            camp: campLabel(camp),
+            checked: activities.length,
+            incomplete: findIncomplete(activities, hasContent, { checks, progress }),
+          })
+        }
+        const total = reports.reduce((sum, r) => sum + r.incomplete.length, 0)
+        return dataResult(
+          `${total} incomplete activities in ${reports.length} camp${reports.length === 1 ? '' : 's'}.`,
+          reports.length === 1 ? reports[0] : reports,
+        )
       }),
   )
 }

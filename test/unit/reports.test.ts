@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { findIncomplete } from '../../src/reports/incomplete.js'
 import { programStats } from '../../src/reports/program.js'
 import { responsibilityReport } from '../../src/reports/responsibility.js'
 import type { ActivityInfo } from '../../src/tools/activities.js'
@@ -118,5 +119,57 @@ describe('responsibilityReport', () => {
     const report = responsibilityReport(assigned, ['Anna', 'Ben', 'Cleo'], 'an')
     expect(report.people.map((p) => p.person)).toEqual(['Anna'])
     expect(report.withoutActivities).toEqual([])
+  })
+})
+
+describe('findIncomplete', () => {
+  const withInfo = (a: ActivityInfo, patch: Partial<ActivityInfo>): ActivityInfo => ({
+    ...a,
+    ...patch,
+  })
+  const [game, lunch, hike, idea] = activities as [
+    ActivityInfo,
+    ActivityInfo,
+    ActivityInfo,
+    ActivityInfo,
+  ]
+  const list = [
+    withInfo(game, { responsible: ['Anna'], root: 'r1', progress: 'Done' }),
+    withInfo(lunch, { root: 'r2', progress: 'Draft' }),
+    withInfo(hike, { responsible: ['Ben'], root: 'r3' }),
+    withInfo(idea, { root: 'r4' }),
+  ]
+  const content = new Map([
+    ['r1', true],
+    ['r2', true],
+    ['r3', false],
+    ['r4', true],
+  ])
+
+  it('flags what each activity misses', () => {
+    expect(findIncomplete(list, content).map((i) => [i.title, i.missing])).toEqual([
+      ['Lunch', ['no responsible']],
+      ['Hike', ['no content']],
+      ['Idea', ['no responsible', 'no time slot']],
+    ])
+  })
+
+  it('limits the checks', () => {
+    const found = findIncomplete(list, content, { checks: ['no content'] })
+    expect(found.map((i) => i.title)).toEqual(['Hike'])
+  })
+
+  it('filters by progress label, or none', () => {
+    expect(findIncomplete(list, content, { progress: 'draft' }).map((i) => i.title)).toEqual([
+      'Lunch',
+    ])
+    expect(findIncomplete(list, content, { progress: 'none' }).map((i) => i.title)).toEqual([
+      'Hike',
+      'Idea',
+    ])
+  })
+
+  it('does not flag content when it is unknown', () => {
+    expect(findIncomplete([list[2]!], new Map())).toEqual([])
   })
 })

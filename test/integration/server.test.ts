@@ -117,4 +117,18 @@ describe('MCP server (live)', () => {
     expect(json.unassigned.activities).toBeGreaterThanOrEqual(0)
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
+
+  it('find_incomplete_activities checks responsibles, time slots and content', async () => {
+    const { isError, out } = await call('find_incomplete_activities', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.checked).toBe(18)
+    expect(Array.isArray(json.incomplete)).toBe(true)
+    // "Macht und Verantwortung" has text content, so it must not be flagged for it.
+    const flagged = json.incomplete.find(
+      (i: { title: string }) => i.title === 'Macht und Verantwortung',
+    )
+    expect(flagged?.missing ?? []).not.toContain('no content')
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
 })
