@@ -5,6 +5,7 @@ import { CHECKS, findIncomplete } from '../reports/incomplete.js'
 import { materialSummary } from '../reports/material.js'
 import { dayResponsibles } from '../reports/days.js'
 import { dailySchedule } from '../reports/schedule.js'
+import { searchActivities, type SearchEntry } from '../reports/search.js'
 import { programStats } from '../reports/program.js'
 import { responsibilityReport } from '../reports/responsibility.js'
 import { linkHref } from '../client/hal.js'
@@ -23,6 +24,18 @@ import { renderContent } from './content.js'
 import { loadCamps } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
 import { dataResult, runTool, type ToolContext } from './result.js'
+
+/** Group content nodes by their root and render each activity's content. */
+function contentByRoot(
+  nodes: readonly ContentNode[],
+): Map<string, ReturnType<typeof renderContent>> {
+  const byRoot = new Map<string, ContentNode[]>()
+  for (const node of nodes) {
+    const root = linkHref(node, 'root') ?? linkHref(node, 'self') ?? ''
+    byRoot.set(root, [...(byRoot.get(root) ?? []), node])
+  }
+  return new Map([...byRoot].map(([root, group]) => [root, renderContent(group)]))
+}
 
 const readOnly = { readOnlyHint: true, openWorldHint: true }
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -140,13 +153,7 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
             const nodes = await ctx.hal.getCollection<ContentNode>('/content_nodes', {
               camp: campIri,
             })
-            const byRoot = new Map<string, ContentNode[]>()
-            for (const node of nodes.items) {
-              const root = linkHref(node, 'root') ?? linkHref(node, 'self') ?? ''
-              byRoot.set(root, [...(byRoot.get(root) ?? []), node])
-            }
-            for (const [root, group] of byRoot) {
-              const rendered = renderContent(group)
+            for (const [root, rendered] of contentByRoot(nodes.items)) {
               hasContent.set(root, rendered.markdown !== '' || rendered.notShown.length > 0)
             }
             // An activity without any node has no content either.
@@ -342,6 +349,59 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
         )
         const result = dayResponsibles(days.items, names, { date: day, person })
         return dataResult(`${result.days.length} days.`, { camp: campLabel(camp), ...result })
+      }),
+  )
+
+  server.registerTool(
+    'search_activities',
+    {
+      title: 'Search activities',
+      description:
+        'Free-text search over the titles, locations and content (texts, storyboards, material) ' +
+        'of activities, to find programme from this or earlier camps, e.g. "night game" or ' +
+        '"water". All words must occur; put a phrase in quotes. Give a camp by name, or leave ' +
+        'it out to search all your camps. Returns the matching activities with a short snippet; ' +
+        'ask for the full content of one activity separately.',
+      inputSchema: {
+        query: z
+          .string()
+          .min(1)
+          .describe('Words to search for, e.g. "nachtgelände" or "water game"'),
+        camp: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Name or title of the camp, e.g. "Sola 2025". Leave out to search all camps'),
+      },
+      annotations: readOnly,
+    },
+    ({ query, camp: campQuery }) =>
+      runTool(ctx, async () => {
+        const me = await ctx.client.currentUserIri()
+        const all = await loadCamps(ctx, me)
+        const camps = campQuery ? [resolveCamp(campQuery, all)] : all
+        const entries: SearchEntry[] = []
+        for (const camp of camps) {
+          const { activities, campIri } = await loadCampDataFor(ctx, camp, me)
+          const nodes = await ctx.hal.getCollection<ContentNode>('/content_nodes', {
+            camp: campIri,
+          })
+          const content = contentByRoot(nodes.items)
+          for (const activity of activities) {
+            entries.push({
+              camp: campLabel(camp),
+              activity,
+              content: (activity.root && content.get(activity.root)?.markdown) || '',
+            })
+          }
+        }
+        const { total, hits } = searchActivities(entries, query)
+        return dataResult(
+          total
+            ? `${total} matching activities${total > hits.length ? `, the first ${hits.length} are shown` : ''}.`
+            : 'No matching activities.',
+          hits,
+        )
       }),
   )
 }

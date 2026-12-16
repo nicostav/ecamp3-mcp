@@ -3,6 +3,7 @@ import { findIncomplete } from '../../src/reports/incomplete.js'
 import { findConflicts } from '../../src/reports/conflicts.js'
 import { dayResponsibles } from '../../src/reports/days.js'
 import { materialSummary } from '../../src/reports/material.js'
+import { searchActivities, type SearchEntry } from '../../src/reports/search.js'
 import { dailySchedule } from '../../src/reports/schedule.js'
 import type { Day, MaterialItem } from '../../src/client/types.js'
 import { programStats } from '../../src/reports/program.js'
@@ -412,5 +413,53 @@ describe('dayResponsibles', () => {
     const ben = dayResponsibles(days, names, { person: 'BEN' })
     expect(ben.days.map((d) => d.date)).toEqual(['2027-07-13'])
     expect(ben.withoutResponsible).toEqual([])
+  })
+})
+
+describe('searchActivities', () => {
+  const entry = (camp: string, title: string, content: string, location = ''): SearchEntry => ({
+    camp,
+    activity: {
+      ...act(title, ['LS', 'Lagersport'], [['2027-07-12 09:00', '2027-07-12 10:00']]),
+      location,
+    },
+    content,
+  })
+  const entries = [
+    entry('Sola 2025', 'Wasserspiele', 'Teams werfen Schwämme.'),
+    entry('Sola 2025', 'Abend', 'Ein Nachtgelände-Spiel im Wald, danach Wasser trinken.', 'Wald'),
+    entry('Pfila 2023', 'Nachtgelände', 'Ohne Taschenlampen.'),
+    entry('Pfila 2023', 'Essen', 'Pasta'),
+  ]
+
+  it('finds title, location and content, titles first', () => {
+    const { total, hits } = searchActivities(entries, 'nachtgelände')
+    expect(total).toBe(2)
+    expect(hits.map((h) => [h.camp, h.title, h.foundIn])).toEqual([
+      ['Pfila 2023', 'Nachtgelände', ['title']],
+      ['Sola 2025', 'Abend', ['content']],
+    ])
+  })
+
+  it('needs all words, quoted phrases stay together, case-insensitive', () => {
+    expect(searchActivities(entries, 'WASSER spiele').hits.map((h) => h.title)).toEqual([
+      'Wasserspiele',
+    ])
+    expect(searchActivities(entries, '"im wald"').hits.map((h) => h.title)).toEqual(['Abend'])
+    expect(searchActivities(entries, 'im wald taschenlampen').total).toBe(0)
+  })
+
+  it('matches the location and gives a snippet around the match', () => {
+    const [hit] = searchActivities(entries, 'wald').hits
+    expect(hit?.foundIn).toEqual(['location', 'content'])
+    expect(hit?.snippet).toContain('im Wald')
+    expect(searchActivities(entries, 'wald').hits[0]?.location).toBe('Wald')
+  })
+
+  it('limits the hits but reports the total; empty query finds nothing', () => {
+    const many = Array.from({ length: 5 }, (_, i) => entry('C', `Spiel ${i}`, ''))
+    expect(searchActivities(many, 'spiel', 2)).toMatchObject({ total: 5 })
+    expect(searchActivities(many, 'spiel', 2).hits).toHaveLength(2)
+    expect(searchActivities(entries, '  ')).toEqual({ total: 0, hits: [] })
   })
 })

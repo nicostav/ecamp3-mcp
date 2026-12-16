@@ -200,4 +200,22 @@ describe('MCP server (live)', () => {
     expect(one.days).toHaveLength(1)
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
+
+  it('search_activities finds content across camps', async () => {
+    const inCamp = await call('search_activities', {
+      query: 'Teilnehmer diskutieren',
+      camp: 'Sola 2025',
+    })
+    expect(inCamp.isError).toBe(false)
+    expect(jsonOf(inCamp.out).map((h: { title: string }) => h.title)).toContain(
+      'Macht und Verantwortung',
+    )
+    const everywhere = await call('search_activities', { query: 'Pizza' })
+    expect(everywhere.isError).toBe(false)
+    const hits = jsonOf(everywhere.out)
+    expect(hits.some((h: { title: string }) => h.title === 'SpoBlo')).toBe(true)
+    expect(JSON.stringify(hits)).not.toContain('"id"')
+    const none = await call('search_activities', { query: 'zzzqqq' })
+    expect(none.out).toContain('No matching activities')
+  }, 60_000)
 })

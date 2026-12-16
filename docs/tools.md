@@ -170,3 +170,15 @@ Who is responsible for which day of a camp.
 | Requests | 2 (camps, periods) plus 2 (days with their responsibles, collaborations)                                |
 
 These are the day responsibles of eCamp, not the responsible people of activities. `person` keeps only the days of matching people; `withoutResponsible` is then empty. Invited people without an account show as `(invited, no account yet)`.
+
+### `search_activities`
+
+Free-text search over activities, to find programme of this or earlier camps.
+
+|          |                                                                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `query` (string), `camp` (string, optional: all your camps when left out)                                                                             |
+| Output   | the matches (at most 30): `camp`, `title`, `start`, `category`, `location`, `foundIn` (`title`, `location`, `content`) and a `snippet` of the content |
+| Requests | 2 (camps, periods) plus 4 per camp (activities, categories, collaborations, content)                                                                  |
+
+All words of the query must occur, each as part of a word, case-insensitive; a phrase in quotes stays together. The search covers titles, locations and the rendered content (texts, storyboards, selections, material). Activities whose title matches come first, then those whose location matches. With many camps the request limit of one tool call (200) applies; name a camp then. The full content of a match is available from `get_activity`.

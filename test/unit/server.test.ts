@@ -202,6 +202,7 @@ describe('MCP server', () => {
       'material_summary',
       'program_stats',
       'responsibility_report',
+      'search_activities',
     ])
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true)
     expect(JSON.stringify(tools)).not.toMatch(/\bID\b|campId/i)
