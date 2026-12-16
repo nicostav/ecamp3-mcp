@@ -440,6 +440,45 @@ describe('MCP server (live)', () => {
       expect(jsonOf(change.out).role).toBe('member')
     }, 60_000)
 
+    it('create_activity, schedule_activity and update_activity work on a camp', async () => {
+      const base = { camp: 'mcp-test-camp' }
+      const created = await call('create_activity', {
+        ...base,
+        title: 'mcp-test-act',
+        category: 'TK',
+        start: '2031-07-12T09:30',
+        end: '11:00',
+        confirm: true,
+      })
+      expect(created.isError, created.out).toBe(false)
+      const added = await call('schedule_activity', {
+        ...base,
+        activity: 'mcp-test-act',
+        mode: 'add',
+        start: '2031-07-13T09:00',
+        end: '10:00',
+        confirm: true,
+      })
+      expect(added.isError, added.out).toBe(false)
+      const moved = await call('schedule_activity', {
+        ...base,
+        activity: 'mcp-test-act',
+        mode: 'move',
+        from: '2031-07-13T09:00',
+        start: '2031-07-13T14:00',
+        end: '15:00',
+        confirm: true,
+      })
+      expect(moved.isError, moved.out).toBe(false)
+      const renamed = await call('update_activity', {
+        ...base,
+        activity: 'mcp-test-act',
+        location: 'Wiese',
+        confirm: true,
+      })
+      expect(renamed.isError, renamed.out).toBe(false)
+    }, 90_000)
+
     it('create_camp creates a preparation day as a second period', async () => {
       const created = await call('create_camp', {
         title: 'mcp-test-prep',

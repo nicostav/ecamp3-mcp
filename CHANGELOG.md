@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Write tools `create_activity`, `update_activity` and `schedule_activity`: create an activity with a category and time slot, change its title, location, category or state, and add or move time slots.
 - `create_camp` takes further periods (`morePeriods`, e.g. a preparation day), names the main period "Hauptlager" when no name is given, and only asks for required details.
 - Write tools `invite_member` and `update_member_role`: invite a person to a camp by e-mail with a role, or change a member's role.
 - Write tools `add_activity_state` and `update_activity_state`: add an activity state to a camp, or rename one.

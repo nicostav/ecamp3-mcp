@@ -208,6 +208,9 @@ describe('MCP server', () => {
       'update_activity_state',
       'invite_member',
       'update_member_role',
+      'create_activity',
+      'update_activity',
+      'schedule_activity',
     ])
     expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',

@@ -24,11 +24,13 @@ import { renderContent } from './content.js'
 import { dataResult, runTool, type ToolContext } from './result.js'
 
 export interface ActivityInfo {
+  /** Internal ID; never shown. */
+  id: string
   title: string
   location: string
   category: { short: string; name: string } | null
   progress: string | null
-  schedule: { number: string; start: string; end: string; minutes: number }[]
+  schedule: { id: string; number: string; start: string; end: string; minutes: number }[]
   responsible: string[]
   /** IRI of the root content node; internal. */
   root: string | undefined
@@ -59,12 +61,14 @@ export function buildActivities(
     .map((activity): ActivityInfo => {
       const category = categoryById.get(iriId(linkHref(activity, 'category') ?? ''))
       return {
+        id: activity.id,
         title: activity.title,
         location: activity.location,
         category: category ? { short: category.short, name: category.name } : null,
         progress: embeddedOne<ProgressLabel>(activity, 'progressLabel')?.title ?? null,
         schedule: embeddedMany<ScheduleEntry>(activity, 'scheduleEntries')
           .map((e) => ({
+            id: e.id,
             number: e.number,
             start: clock(e.start),
             end: clock(e.end),

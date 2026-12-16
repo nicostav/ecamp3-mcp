@@ -331,3 +331,17 @@ Change the role of a member of a camp, or of someone invited.
 | Requests | 4 before changing (camps, periods, collaborations, profiles) plus 1 when changing                             |
 
 A missing camp is asked first, then a missing person and role in one form. The tool reports an unchanged role without writing. Changes the eCamp API does not allow (for example to your own role) are reported as its error. Nobody is removed.
+
+### `create_activity`
+
+Create an activity in a camp: title, category and one time slot. Its content comes from the category.
+
+A missing camp, title, start, end or category is asked in a form (or in the chat). Times are `12.07.2027 09:30` or `2027-07-12T09:30`; the end may be only a time (same day). The start must be inside a period. Optional: `location`, `state` (never asked). Nothing is created before the user confirms the summary.
+
+### `update_activity`
+
+Change the title, location, category or state of an activity. Missing camp and activity are asked; details the user wants to change without a value go in `askFor`. An empty location clears it. Only changed fields are written, after confirmation.
+
+### `schedule_activity`
+
+Add a time slot to an activity or move one. Asks for camp, activity, add or move, which slot (when several) and the new start and end. The start must be inside a period. Written after confirmation.
