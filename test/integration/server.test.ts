@@ -97,4 +97,15 @@ describe('MCP server (live)', () => {
     expect(json.contentNotShown).toBeUndefined()
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
+
+  it('program_stats sums the programme hours of a camp', async () => {
+    const { isError, out } = await call('program_stats', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.camp).toContain('Sola 2025')
+    expect(json.totalHours).toBeGreaterThan(0)
+    expect(json.byCategory.length).toBeGreaterThan(0)
+    expect(json.byDay.length).toBeGreaterThan(0)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
 })

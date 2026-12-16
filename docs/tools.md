@@ -82,3 +82,19 @@ One activity with its content.
 | Not rendered | checklists and other content types; their names are listed in `contentNotShown`                                                                                                             |
 
 Title matching is case-insensitive; a title contained in exactly one activity also matches. Unknown or ambiguous titles return an error that lists the activities with their start times.
+
+## Reports
+
+Reports only read data and compute from it. The calculations are pure functions in `src/reports/`.
+
+### `program_stats`
+
+Programme time per category and per day.
+
+|          |                                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Input    | `camp` (string, optional: all your camps when left out), `from` and `to` (`YYYY-MM-DD`, optional)                                          |
+| Output   | per camp: `totalHours`, `activities`, `withoutSchedule`, `byCategory` (activities, hours, share in %), `byDay` (hours, hours per category) |
+| Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations)                                                                |
+
+A time slot counts for the day it starts on, in the times eCamp returns. Activities without a time slot are only counted in `withoutSchedule`. `from` and `to` limit the days (inclusive).

@@ -155,7 +155,7 @@ export function summarizeProgram(
 const daysBetween = (start: string, end: string): number =>
   Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
 
-interface CampData {
+export interface CampData {
   camp: CampInfo
   campIri: string
   categories: Category[]
@@ -166,7 +166,15 @@ interface CampData {
 /** Resolve the camp by name, then load its categories, collaborations and activities (3 requests). */
 async function loadCampData(ctx: ToolContext, query: string): Promise<CampData> {
   const me = await ctx.client.currentUserIri()
-  const camp = resolveCamp(query, await loadCamps(ctx, me))
+  return loadCampDataFor(ctx, resolveCamp(query, await loadCamps(ctx, me)), me)
+}
+
+/** Load categories, collaborations and activities of an already resolved camp (3 requests). */
+export async function loadCampDataFor(
+  ctx: ToolContext,
+  camp: CampInfo,
+  me: string,
+): Promise<CampData> {
   const campIri = ctx.hal.iris.toIri(`/camps/${camp.id}`)
   const [activities, categories, collaborations] = await Promise.all([
     ctx.hal.getCollection<Activity>('/activities', { camp: campIri }),
