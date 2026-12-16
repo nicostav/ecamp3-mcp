@@ -16,19 +16,47 @@ const config = parseConfig({
 describe('MCP server (live)', () => {
   const client = new Client({ name: 'integration', version: '0.0.0' })
 
+  const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  // A restarting API takes up to a minute to answer again.
+  const waitForApi = async () => {
+    const root = config.apiUrl.replace(/\/$/, '') + '/'
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const ok = await fetch(root).then(
+        (r) => r.ok,
+        () => false,
+      )
+      if (ok) return
+      await pause(3000)
+    }
+  }
+
   beforeAll(async () => {
+    await waitForApi()
     const server = createServer(config)
     const [a, b] = InMemoryTransport.createLinkedPair()
     await Promise.all([server.connect(a), client.connect(b)])
   })
   afterAll(() => client.close())
 
+  // The local API now and then answers 502 while it is busy. Reads are retried; a confirmed
+  // write is not, because it may have gone through.
   const call = async (name: string, args: Record<string, unknown> = {}) => {
-    const result = await client.callTool({ name, arguments: args })
-    const out = (result as { content: { text: string }[] }).content[0]!.text
-    return { isError: Boolean(result.isError), out }
+    const retries = args.confirm === true ? 0 : 8
+    for (let attempt = 0; ; attempt++) {
+      const result = await client.callTool({ name, arguments: args })
+      const out = (result as { content: { text: string }[] }).content[0]!.text
+      if (result.isError && out.includes('not available right now') && attempt < retries) {
+        await pause(5000 * (attempt + 1))
+        continue
+      }
+      return { isError: Boolean(result.isError), out }
+    }
   }
-  const jsonOf = (out: string) => JSON.parse(/```json\n([\s\S]*)\n```$/.exec(out)![1]!)
+  const jsonOf = (out: string) => {
+    const match = /```json\n([\s\S]*)\n```$/.exec(out)
+    if (!match) throw new Error(`Tool result has no JSON block: ${out.slice(0, 200)}`)
+    return JSON.parse(match[1]!)
+  }
 
   it('list_camps returns the fixture camps with periods and roles, without IDs', async () => {
     const { isError, out } = await call('list_camps')
@@ -249,6 +277,16 @@ describe('MCP server (live)', () => {
   describe('create_camp', () => {
     // The server has no delete tool, so the test camps are removed through the API directly.
     const removeTestCamps = async () => {
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await removeTestCampsOnce()
+        } catch (error) {
+          if (attempt >= 5) throw error
+          await pause(5000 * attempt)
+        }
+      }
+    }
+    const removeTestCampsOnce = async () => {
       const api = config.apiUrl.replace(/\/$/, '')
       const login = await fetch(`${api}/authentication_token`, {
         method: 'POST',
@@ -263,23 +301,33 @@ describe('MCP server (live)', () => {
         .map((c) => c.split(';')[0])
         .join('; ')
       // The API only lists camps with a filter; the user is in the payload of the `jwt_hp` cookie.
-      const payload = /jwt_hp=[^.]*\.([^.;]+)/.exec(cookie)?.[1] ?? ''
+      const payload = /jwt_hp=[^.]*\.([^.;]+)/.exec(cookie)?.[1]
+      if (!payload) throw new Error(`Login failed with ${login.status}`)
       const user = (JSON.parse(Buffer.from(payload, 'base64url').toString()) as { user: string })
         .user
       const list = await fetch(`${api}/camps?campCollaborator=${encodeURIComponent(user)}`, {
         headers: { Cookie: cookie },
       })
-      expect(list.ok).toBe(true)
+      if (!list.ok) throw new Error(`Listing camps failed with ${list.status}`)
       const camps = (
         (await list.json()) as { _embedded?: { items: { id: string; title: string }[] } }
       )._embedded?.items
       for (const camp of camps ?? []) {
         if (camp.title.startsWith('mcp-test-')) {
-          await fetch(`${api}/camps/${camp.id}`, { method: 'DELETE', headers: { Cookie: cookie } })
+          const gone = await fetch(`${api}/camps/${camp.id}`, {
+            method: 'DELETE',
+            headers: { Cookie: cookie },
+          })
+          if (!gone.ok && gone.status !== 404) {
+            throw new Error(`Removing ${camp.title} failed with ${gone.status}`)
+          }
         }
       }
     }
-    beforeAll(removeTestCamps)
+    beforeAll(async () => {
+      await waitForApi()
+      await removeTestCamps()
+    }, 180_000)
     afterAll(removeTestCamps)
 
     it('creates a camp from a template after confirmation', async () => {
