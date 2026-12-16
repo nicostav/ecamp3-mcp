@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-16
+
 ### Fixed
 
 - Requests identify the client with a `User-Agent` of its own (`ecamp3-mcp/<version>`). Cloudflare in front of `app.ecamp3.ch` blocks Node's default identity with a 403, so every call failed there.
