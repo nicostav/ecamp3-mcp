@@ -17,6 +17,8 @@ This document is for coding agents. Read it fully before changing code.
 - **HTTP:** `undici` / native `fetch` plus a custom cookie jar (see §3). No heavy HAL libraries — a minimal in-house HAL client.
 - **Tests:** `vitest`. Integration tests against a local eCamp instance (see §8).
 - **Lint/format:** `eslint` + `prettier`. Before every commit: `npm run lint && npm run typecheck && npm test`.
+- **CI:** `.github/workflows/ci.yml` runs the same checks plus `npm run build` on Node 20 and 22, and builds the production image. Integration tests do not run in CI.
+- **Run everything in Docker:** `docker compose run --rm dev npm run lint` (same for `typecheck`, `test`, `build`). `docker build --target runtime .` builds the production image (stdio server). Do not install dependencies on the host.
 - **Logging:** `stderr` only (stdout belongs to the MCP protocol). Never log passwords, cookies or JWTs.
 
 ### Directory layout (target)
@@ -26,8 +28,11 @@ src/
   index.ts            # MCP server bootstrap, tool registration
   config.ts           # env parsing (zod)
   client/
-    http.ts           # fetch wrapper, cookie jar, auth, refresh, retry
-    hal.ts            # HAL parsing: _links, _embedded, IRIs
+    http.ts           # fetch wrapper, auth, refresh, retry, write guards, request cap
+    cookies.ts        # in-memory cookie jar
+    errors.ts         # error types, API error translation
+    hal.ts            # HAL parsing: _links, _embedded, IRIs, collection paging
+    jwt.ts            # reads the user IRI from the session cookie
     types.ts          # types for eCamp resources (only fields we use)
   tools/
     camps.ts
@@ -70,7 +75,7 @@ Facts from `api/config/packages/security.yaml` and `lexik_jwt_authentication.yam
   - `<prefix>jwt_hp` — header + payload
   - `<prefix>jwt_s` — signature (HttpOnly)
 - The API accepts the JWT **only** via these split cookies. An `Authorization: Bearer` header is **not** read.
-- Refresh: `POST /token/refresh` (refresh token is also cookie-based — verify behaviour in the code).
+- Refresh: `POST /token/refresh` with only the `<prefix>refresh_token` cookie (HttpOnly, 30 days) returns `204` and a fresh set of all three cookies. Refresh tokens are **single-use** (rotated on every refresh; replaying one gives `401`), so the jar must always store the new one and concurrent refreshes must be serialized.
 - OAuth (Google, Hitobito/MiData) uses browser redirects and is **out of scope** for this server.
 
 Requirements for `client/http.ts`:
@@ -101,7 +106,13 @@ Do not: patch eCamp code, bypass auth, or persist cookies to disk without an exp
 
 **The OpenAPI docs of the target instance are authoritative** (`<API_URL>/docs`). If they differ from this table, the docs win — and update this table.
 
-Resources are referenced by IRI (e.g. `"/categories/1a2b3c4d"`), not by bare ID.
+Resources are referenced by IRI (e.g. `"/api/categories/1a2b3c4d"`, including the API path prefix), not by bare ID. `client/hal.ts` converts between IRIs and API paths (`/categories/1a2b3c4d`, relative to `ECAMP_API_URL`).
+
+Verified API behaviour (local instance):
+- Collections are `{_links: {self, items: [{href}]}, totalItems, _embedded: {items: [...]}}` with the full resources embedded. Collections seen so far (76 content nodes) are not paged; `getCollection` still follows `_links.next`.
+- Activities embed `scheduleEntries` (with ISO `start`/`end`, `dayNumber`, `number`), `progressLabel` and `activityResponsibles`.
+- Own camps: `GET /camps?campCollaborator=<user IRI>`. The user IRI is in the payload of the `jwt_hp` cookie (`user`), exposed as `EcampClient.currentUserIri()`. `isPrototype` only accepts `true`.
+- Collection filters are required for scoped resources (e.g. `activities?camp=<IRI>`); the root document `GET /api/` lists all endpoints and their filters.
 
 ---
 
@@ -142,6 +153,9 @@ Tools are **task-oriented**, not 1:1 endpoint wrappers.
 - `material_summary` — material aggregated across the camp
 
 ### Rules
+- Camps are always given **by name**, never by ID (users do not know IDs). Resolve names with `tools/resolve.ts`; IDs stay internal and never appear in tool input or output.
+- Keep results and descriptions neutral: do not name other tools and do not add warnings; the code block already marks eCamp data as untrusted.
+- Every tool is documented in `docs/tools.md`; update it in the same commit as the tool.
 - Every tool: precise `description` (when to use, when not), zod schema with field descriptions, examples for time values.
 - Times in the tool interface as ISO date + time (`2027-07-12T09:30`); convert to `startOffset`/`endOffset` internally.
 - Compact results: IDs, titles, relevant fields. Never pass full HAL documents to the model.

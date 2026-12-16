@@ -1,0 +1,9 @@
+# local checkout of the eCamp repo used as reference
+ecamp3/
+
+opencode.jsonc
+
+node_modules/
+dist/
+coverage/
+.env

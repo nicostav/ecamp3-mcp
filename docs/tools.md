@@ -1,0 +1,84 @@
+# MCP tools
+
+Reference of every tool the server registers. Update this file in the same commit that adds, changes or removes a tool.
+
+## Conventions
+
+- **Camps are given by name, never by ID.** A camp is matched case-insensitively on its short title, its title, or `Name (YYYY-MM-DD)` (name plus first period start). A name contained in exactly one camp also matches. Only camps the logged-in user collaborates on can be matched; prototype (template) camps are excluded.
+- **Ambiguous or unknown names** return an error that lists the candidate camps with their start dates.
+- **No IDs** appear in tool input, output or descriptions.
+- **Roles** are shown with eCamp's own wording: `administrator` (API role `manager`), `member`, `guest`.
+- **Results** contain a short summary line followed by the data in a JSON code block, marked as user-provided content from eCamp. Empty fields are omitted.
+- **Errors** are readable messages (validation, permission, not found, ambiguous name). Unexpected errors are not passed on to the model.
+- **Request cap:** at most 200 eCamp requests per tool call.
+- All tools below are read-only.
+
+## Read tools
+
+### `list_camps`
+
+The user's own camps.
+
+|              |                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Input        | none                                                                                                              |
+| Output       | per camp: `name` (short title, or title), `title`, `motto`, `yourRole`, `periods` (`description`, `start`, `end`) |
+| Requests     | 3 (camps, periods, collaborations)                                                                                |
+| Not included | prototype camps, members, activities                                                                              |
+
+Use it to see which camps exist and what they are called.
+
+### `get_camp_members`
+
+The people collaborating on one camp.
+
+|          |                                                                                                                                                            |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string): name or title, e.g. `Sola 2025`                                                                                                           |
+| Output   | `camp` (resolved name with start date) and `members`: `name`, `email`, `role`, `status` (`established`, `invited`, `inactive`)                             |
+| Order    | administrators first, then members, then guests; each sorted by name                                                                                       |
+| Requests | 4 (camps, periods, collaborations of the camp, profiles of the camp)                                                                                       |
+| E-mail   | from the member's profile, which eCamp lets every camp member read; for invitations to people without an account, the invite address. Omitted when unknown |
+| Note     | invitations to people without an account show as `(invited, no account yet)`                                                                               |
+
+Use it for questions like "who is in camp Sola 2025?".
+
+### `get_camp_overview`
+
+Summary of one camp.
+
+|          |                                                                                                                                                                                                                                        |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string): name or title                                                                                                                                                                                                         |
+| Output   | `name`, `title`, `motto`, `yourRole`, `periods` (with `days`), `categories`, `activities` (count), `withoutSchedule` (activities without a time slot), `byCategory` (count and scheduled hours), `progress` (count per progress label) |
+| Requests | 5 (camps, periods, activities, categories, collaborations)                                                                                                                                                                             |
+
+Use it for questions like "how is the programme of Sola 2025 split up?".
+
+### `list_activities`
+
+The activities (blocks) of one camp, sorted by start time; activities without a time slot come last.
+
+|              |                                                                                                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input        | `camp` (string); optional filters `category` (short name like `LS`, or name), `date` (`YYYY-MM-DD`, matches any time slot starting that day), `responsible` (part of a person's name). Filters combine with "and" |
+| Output       | per activity: `title`, `category`, `location`, `progress`, `schedule` (`number`, `start`, `end` as `YYYY-MM-DD HH:mm`), `responsible` (names)                                                                     |
+| Requests     | 5 (camps, periods, activities, categories, collaborations)                                                                                                                                                        |
+| Errors       | an unknown `category` returns the camp's categories                                                                                                                                                               |
+| Not included | content of the activities (see `get_activity`)                                                                                                                                                                    |
+
+Times are shown as eCamp returns them, without converting the time zone.
+
+### `get_activity`
+
+One activity with its content.
+
+|              |                                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input        | `camp` (string), `activity` (string): the title, or `Title (YYYY-MM-DD HH:mm)` when several activities share a title                                                                        |
+| Output       | the fields of `list_activities` plus `content` (Markdown) and `contentNotShown` (content types that are not rendered)                                                                       |
+| Requests     | 6 (camps, periods, activities, categories, collaborations, content nodes), plus 1 for material list names when the activity has material                                                    |
+| Content      | texts (headed by their type, e.g. `Notes`), storyboards (time, program, responsible), checked options of selections and material (quantity, unit, article, list). Empty content is left out |
+| Not rendered | checklists and other content types; their names are listed in `contentNotShown`                                                                                                             |
+
+Title matching is case-insensitive; a title contained in exactly one activity also matches. Unknown or ambiguous titles return an error that lists the activities with their start times.

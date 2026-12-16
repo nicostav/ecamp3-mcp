@@ -1,0 +1,100 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { parseConfig } from '../../src/config.js'
+import { createServer } from '../../src/server.js'
+
+// Read-only check of the MCP tools against a local eCamp instance with fixture data.
+const config = parseConfig({
+  ECAMP_API_URL: process.env.ECAMP_API_URL ?? 'http://localhost:3000/api',
+  ECAMP_EMAIL: process.env.ECAMP_EMAIL ?? 'test@example.com',
+  ECAMP_PASSWORD: process.env.ECAMP_PASSWORD ?? 'test',
+  ECAMP_COOKIE_PREFIX: process.env.ECAMP_COOKIE_PREFIX ?? 'localhost_',
+})
+
+describe('MCP server (live)', () => {
+  const client = new Client({ name: 'integration', version: '0.0.0' })
+
+  beforeAll(async () => {
+    const server = createServer(config)
+    const [a, b] = InMemoryTransport.createLinkedPair()
+    await Promise.all([server.connect(a), client.connect(b)])
+  })
+  afterAll(() => client.close())
+
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const result = await client.callTool({ name, arguments: args })
+    const out = (result as { content: { text: string }[] }).content[0]!.text
+    return { isError: Boolean(result.isError), out }
+  }
+  const jsonOf = (out: string) => JSON.parse(/```json\n([\s\S]*)\n```$/.exec(out)![1]!)
+
+  it('list_camps returns the fixture camps with periods and roles, without IDs', async () => {
+    const { isError, out } = await call('list_camps')
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.length).toBeGreaterThan(0)
+    expect(json[0]).toMatchObject({ name: expect.any(String) })
+    expect(json.some((c: { yourRole?: string }) => c.yourRole !== undefined)).toBe(true)
+    expect(json.some((c: { periods: unknown[] }) => c.periods.length > 0)).toBe(true)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('get_camp_members answers by camp name', async () => {
+    const { isError, out } = await call('get_camp_members', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.camp).toMatch(/^Sola 2025/)
+    expect(json.members.length).toBeGreaterThan(0)
+    expect(json.members.map((m: { name: string }) => m.name)).toContain('Luke Skywalker')
+    expect(JSON.stringify(json)).not.toContain('"id"')
+    expect(json.members.find((m: { name: string }) => m.name === 'Luke Skywalker').email).toBe(
+      'luke@skywalker.com',
+    )
+  })
+
+  it('get_camp_members lists the candidates for an ambiguous or unknown name', async () => {
+    const ambiguous = await call('get_camp_members', { camp: 'Pfila 2023' })
+    expect(ambiguous.isError).toBe(true)
+    expect(ambiguous.out).toMatch(/matches 2 camps|same name and start date/)
+
+    const unknown = await call('get_camp_members', { camp: 'No such camp' })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.out).toContain('Your camps:')
+  })
+
+  it('get_camp_overview summarizes the fixture camp', async () => {
+    const { isError, out } = await call('get_camp_overview', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.title).toBe('Star Wars')
+    expect(json.periods[0].days).toBeGreaterThan(0)
+    expect(json.activities).toBeGreaterThan(0)
+    expect(json.byCategory.length).toBeGreaterThan(0)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('list_activities filters by category and shows times and responsibles', async () => {
+    const { isError, out } = await call('list_activities', { camp: 'Sola 2025', category: 'LS' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.length).toBeGreaterThan(0)
+    for (const a of json) expect(a.category).toMatch(/^LS /)
+    expect(json[0].schedule[0].start).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+    expect(json.some((a: { responsible?: string[] }) => a.responsible?.length)).toBe(true)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('get_activity returns the content of an activity as Markdown', async () => {
+    const { isError, out } = await call('get_activity', {
+      camp: 'Sola 2025',
+      activity: 'Macht und Verantwortung',
+    })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.title).toBe('Macht und Verantwortung')
+    expect(json.content).toContain('Die Teilnehmer diskutieren')
+    expect(json.contentNotShown).toBeUndefined()
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+})

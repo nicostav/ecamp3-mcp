@@ -4,3 +4,12 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Added
+
+- MCP server over stdio with the read-only `list_camps` tool (camps, periods and your role).
+- `get_camp_members` tool: members of a camp with e-mail address, role and status.
+- Camps are given by name (short title, title or `Name (date)`); ambiguous names list the candidates. No tool input or output contains IDs.
+- `docs/tools.md` documents every tool.
+- Failed tool calls return a short plain message (no status codes, paths or setting names); technical details go to stderr only.
+- Read tools `get_camp_overview`, `list_activities` (filters: category, date, responsible) and `get_activity` (details and content as Markdown).
