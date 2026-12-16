@@ -122,3 +122,15 @@ Activities that still miss something.
 | Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations), plus 1 per camp for the content when `no content` is checked                                                     |
 
 An activity has no content when none of its texts, storyboards, selections or material is filled in. Content types that are not rendered (such as checklists) count as content. `progress` is compared case-insensitively.
+
+### `material_summary`
+
+Material of one camp, added up.
+
+|          |                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Input    | `camp` (string), `list` (string, optional: name of a material list, e.g. `Coop`)                                                                       |
+| Output   | `rows` per article and unit: `quantity` (sum), `withoutQuantity` (entries without a quantity), `entries`, `lists`, `activities`; and `entries` (total) |
+| Requests | 5 (camps, periods, activities, categories, collaborations) plus 3 (material items, material lists, content nodes)                                      |
+
+Articles are matched case-insensitively and entries with different units stay separate rows. Entries without an article are skipped. An unknown list name returns the camp's lists. Entries that belong to a list but to no activity (for example a packing list) have an empty `activities`.

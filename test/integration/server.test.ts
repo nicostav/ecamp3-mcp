@@ -131,4 +131,24 @@ describe('MCP server (live)', () => {
     expect(flagged?.missing ?? []).not.toContain('no content')
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
+
+  it('material_summary adds up the material of a camp', async () => {
+    const { isError, out } = await call('material_summary', { camp: 'Basiskurs Wolfsstufe 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.entries).toBeGreaterThan(0)
+    expect(json.rows.length).toBeGreaterThan(0)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+    const filtered = await call('material_summary', {
+      camp: 'Basiskurs Wolfsstufe 2025',
+      list: 'Coop',
+    })
+    expect(jsonOf(filtered.out).entries).toBeLessThan(json.entries)
+    const unknown = await call('material_summary', {
+      camp: 'Basiskurs Wolfsstufe 2025',
+      list: 'Nope',
+    })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.out).toContain('Coop')
+  })
 })

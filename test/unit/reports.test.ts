@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { findIncomplete } from '../../src/reports/incomplete.js'
+import { materialSummary } from '../../src/reports/material.js'
+import type { MaterialItem } from '../../src/client/types.js'
 import { programStats } from '../../src/reports/program.js'
 import { responsibilityReport } from '../../src/reports/responsibility.js'
 import type { ActivityInfo } from '../../src/tools/activities.js'
@@ -171,5 +173,83 @@ describe('findIncomplete', () => {
 
   it('does not flag content when it is unknown', () => {
     expect(findIncomplete([list[2]!], new Map())).toEqual([])
+  })
+})
+
+describe('materialSummary', () => {
+  const item = (
+    article: string | null,
+    quantity: number | null,
+    unit: string | null,
+    list: string | null,
+    node: string | null,
+  ): MaterialItem =>
+    ({
+      id: article ?? 'x',
+      article,
+      quantity,
+      unit,
+      _links: {
+        materialList: list ? { href: `/api/material_lists/${list}` } : null,
+        materialNode: node ? { href: `/api/content_node/material_nodes/${node}` } : null,
+      },
+    }) as unknown as MaterialItem
+  const lists = new Map([
+    ['/api/material_lists/coop', 'Coop'],
+    ['/api/material_lists/bau', 'Baumarkt'],
+  ])
+  const nodes = new Map([
+    ['/api/content_node/material_nodes/n1', 'Game'],
+    ['/api/content_node/material_nodes/n2', 'Lunch'],
+  ])
+  const items = [
+    item('Pizza', 5, 'Stück', 'coop', 'n2'),
+    item('pizza ', 3, 'stück', 'coop', 'n1'),
+    item('Pizza', 2, 'kg', 'coop', null),
+    item('Seil', 1, null, 'bau', 'n1'),
+    item('Seil', null, null, 'bau', 'n2'),
+    item('  ', 4, null, 'bau', null),
+    item(null, 4, null, null, null),
+  ]
+
+  it('adds up per article and unit and names lists and activities', () => {
+    const { rows, entries } = materialSummary(items, lists, nodes)
+    expect(entries).toBe(5)
+    expect(rows).toEqual([
+      {
+        article: 'Pizza',
+        unit: 'kg',
+        quantity: 2,
+        entries: 1,
+        lists: ['Coop'],
+        activities: [],
+      },
+      {
+        article: 'Pizza',
+        unit: 'Stück',
+        quantity: 8,
+        entries: 2,
+        lists: ['Coop'],
+        activities: ['Game', 'Lunch'],
+      },
+      {
+        article: 'Seil',
+        quantity: 1,
+        withoutQuantity: 1,
+        entries: 2,
+        lists: ['Baumarkt'],
+        activities: ['Game', 'Lunch'],
+      },
+    ])
+  })
+
+  it('limits to one list, case-insensitive', () => {
+    const { rows, entries } = materialSummary(items, lists, nodes, 'baumarkt')
+    expect(entries).toBe(2)
+    expect(rows.map((r) => r.article)).toEqual(['Seil'])
+  })
+
+  it('handles no material', () => {
+    expect(materialSummary([], lists, nodes)).toEqual({ rows: [], entries: 0 })
   })
 })

@@ -1,10 +1,12 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { CHECKS, findIncomplete } from '../reports/incomplete.js'
+import { materialSummary } from '../reports/material.js'
 import { programStats } from '../reports/program.js'
 import { responsibilityReport } from '../reports/responsibility.js'
 import { linkHref } from '../client/hal.js'
-import type { ContentNode } from '../client/types.js'
+import { LookupError } from '../client/errors.js'
+import type { ContentNode, MaterialItem, MaterialList } from '../client/types.js'
 import { loadCampDataFor } from './activities.js'
 import { renderContent } from './content.js'
 import { loadCamps } from './camps.js'
@@ -152,6 +154,64 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
           `${total} incomplete activities in ${reports.length} camp${reports.length === 1 ? '' : 's'}.`,
           reports.length === 1 ? reports[0] : reports,
         )
+      }),
+  )
+
+  server.registerTool(
+    'material_summary',
+    {
+      title: 'Material needed for a camp',
+      description:
+        'The material of one camp, added up per article and unit: total quantity, the material ' +
+        'lists it belongs to (e.g. shopping lists) and the activities that need it. Optional ' +
+        '"list" limits it to one material list, e.g. "Coop". Quantities of different units are ' +
+        'not added together; entries without a quantity are counted separately.',
+      inputSchema: {
+        camp: z.string().min(1).describe('Name or title of the camp, e.g. "Sola 2025"'),
+        list: z.string().min(1).optional().describe('Name of a material list, e.g. "Coop"'),
+      },
+      annotations: readOnly,
+    },
+    ({ camp: query, list }) =>
+      runTool(ctx, async () => {
+        const me = await ctx.client.currentUserIri()
+        const camp = resolveCamp(query, await loadCamps(ctx, me))
+        const { activities, campIri } = await loadCampDataFor(ctx, camp, me)
+        const [items, lists, nodes] = await Promise.all([
+          ctx.hal.getCollection<MaterialItem>('/material_items', { camp: campIri }),
+          ctx.hal.getCollection<MaterialList>('/material_lists', { camp: campIri }),
+          ctx.hal.getCollection<ContentNode>('/content_nodes', { camp: campIri }),
+        ])
+        const listNames = new Map(
+          lists.items.flatMap((l) =>
+            l.name ? [[linkHref(l, 'self') ?? '', l.name] as const] : [],
+          ),
+        )
+        if (
+          list &&
+          ![...listNames.values()].some((n) => n.trim().toLowerCase() === list.trim().toLowerCase())
+        ) {
+          throw new LookupError(
+            `No material list ${JSON.stringify(list)}. Lists: ${[...listNames.values()]
+              .sort((a, b) => a.localeCompare(b))
+              .map((n) => JSON.stringify(n))
+              .join(', ')}.`,
+          )
+        }
+        const titleByRoot = new Map(
+          activities.flatMap((a) => (a.root ? [[a.root, a.title] as const] : [])),
+        )
+        const activityByNode = new Map(
+          nodes.items.flatMap((n) => {
+            const title = titleByRoot.get(linkHref(n, 'root') ?? '')
+            return title ? [[linkHref(n, 'self') ?? '', title] as const] : []
+          }),
+        )
+        const summary = materialSummary(items.items, listNames, activityByNode, list)
+        return dataResult(`${summary.rows.length} articles from ${summary.entries} entries.`, {
+          camp: campLabel(camp),
+          ...summary,
+        })
       }),
   )
 }
