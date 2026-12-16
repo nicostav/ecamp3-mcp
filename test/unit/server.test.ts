@@ -184,12 +184,16 @@ describe('member e-mail addresses', () => {
 })
 
 describe('MCP server', () => {
-  it('lists its tools as read-only with usage descriptions', async () => {
+  it('lists its read tools as read-only, and the write tools separately', async () => {
     const { client, ready } = connect({})
     open = client
     await ready
     const { tools } = await client.listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual([
+    const reading = tools.filter((t) => t.annotations?.readOnlyHint)
+    expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name)).toEqual([
+      'create_camp',
+    ])
+    expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',
       'find_incomplete_activities',
       'get_activity',
@@ -199,13 +203,13 @@ describe('MCP server', () => {
       'get_day_responsibles',
       'get_schedule',
       'list_activities',
+      'list_camp_templates',
       'list_camps',
       'material_summary',
       'program_stats',
       'responsibility_report',
       'search_activities',
     ])
-    for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true)
     expect(JSON.stringify(tools)).not.toMatch(/\bID\b|campId/i)
   })
 

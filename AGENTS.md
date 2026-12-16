@@ -155,6 +155,7 @@ Tools are **task-oriented**, not 1:1 endpoint wrappers.
 ### Rules
 - Camps are always given **by name**, never by ID (users do not know IDs). Resolve names with `tools/resolve.ts`; IDs stay internal and never appear in tool input or output.
 - Keep results and descriptions neutral: do not name other tools and do not add warnings; the code block already marks eCamp data as untrusted.
+- **Write tools** take their details as optional input and ask for what is missing: with MCP elicitation (`tools/ask.ts`) when the client supports it, otherwise by answering with what to ask in the chat. They never write before the user has confirmed a summary: through a form, or by a repeated call with `confirm: true`. A form always decides, `confirm` in the input does not skip it. Write tools are only registered when `ECAMP_READ_ONLY` is off.
 - Every tool is documented in `docs/tools.md`; update it in the same commit as the tool.
 - Every tool: precise `description` (when to use, when not), zod schema with field descriptions, examples for time values.
 - Times in the tool interface as ISO date + time (`2027-07-12T09:30`); convert to `startOffset`/`endOffset` internally.

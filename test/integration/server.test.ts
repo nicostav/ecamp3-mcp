@@ -245,4 +245,64 @@ describe('MCP server (live)', () => {
     }
     expect(checked).toBeGreaterThan(0)
   }, 60_000)
+
+  describe('create_camp', () => {
+    // The server has no delete tool, so the test camps are removed through the API directly.
+    const removeTestCamps = async () => {
+      const api = config.apiUrl.replace(/\/$/, '')
+      const login = await fetch(`${api}/authentication_token`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: process.env.ECAMP_EMAIL ?? 'test@example.com',
+          password: process.env.ECAMP_PASSWORD ?? 'test',
+        }),
+      })
+      const cookie = login.headers
+        .getSetCookie()
+        .map((c) => c.split(';')[0])
+        .join('; ')
+      // The API only lists camps with a filter; the user is in the payload of the `jwt_hp` cookie.
+      const payload = /jwt_hp=[^.]*\.([^.;]+)/.exec(cookie)?.[1] ?? ''
+      const user = (JSON.parse(Buffer.from(payload, 'base64url').toString()) as { user: string })
+        .user
+      const list = await fetch(`${api}/camps?campCollaborator=${encodeURIComponent(user)}`, {
+        headers: { Cookie: cookie },
+      })
+      expect(list.ok).toBe(true)
+      const camps = (
+        (await list.json()) as { _embedded?: { items: { id: string; title: string }[] } }
+      )._embedded?.items
+      for (const camp of camps ?? []) {
+        if (camp.title.startsWith('mcp-test-')) {
+          await fetch(`${api}/camps/${camp.id}`, { method: 'DELETE', headers: { Cookie: cookie } })
+        }
+      }
+    }
+    beforeAll(removeTestCamps)
+    afterAll(removeTestCamps)
+
+    it('creates a camp from a template after confirmation', async () => {
+      const args = {
+        title: 'mcp-test-camp',
+        start: '2031-07-12',
+        end: '2031-07-19',
+        template: 'J+S Kurs',
+        periodName: 'Hauptlager',
+      }
+      const preview = await call('create_camp', args)
+      expect(preview.out).toContain('Not created yet.')
+      expect((await call('list_camps')).out).not.toContain('mcp-test-camp')
+
+      const created = await call('create_camp', { ...args, confirm: true })
+      expect(created.isError).toBe(false)
+      const json = jsonOf(created.out)
+      expect(json.period).toMatchObject({ start: '2031-07-12', end: '2031-07-19', days: 8 })
+      expect(json.categories.length).toBeGreaterThan(0)
+      expect(JSON.stringify(json)).not.toContain('"id"')
+
+      const overview = await call('get_camp_overview', { camp: 'mcp-test-camp' })
+      expect(jsonOf(overview.out).periods[0]).toMatchObject({ days: 8 })
+    }, 60_000)
+  })
 })

@@ -160,7 +160,7 @@ export function summarizeProgram(
   }
 }
 
-const daysBetween = (start: string, end: string): number =>
+export const daysBetween = (start: string, end: string): number =>
   Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
 
 export interface CampData {

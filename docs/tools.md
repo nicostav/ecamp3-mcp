@@ -11,7 +11,8 @@ Reference of every tool the server registers. Update this file in the same commi
 - **Results** contain a short summary line followed by the data in a JSON code block, marked as user-provided content from eCamp. Empty fields are omitted.
 - **Errors** are readable messages (validation, permission, not found, ambiguous name). Unexpected errors are not passed on to the model.
 - **Request cap:** at most 200 eCamp requests per tool call.
-- All tools below are read-only.
+- **Read-only tools** are marked as such. Write tools are only registered when `ECAMP_READ_ONLY` is off, and with `ECAMP_ALLOWED_CAMPS` set they refuse every write that is not to one of the listed camps (so they cannot create new camps).
+- **Missing input and confirmation:** write tools take every detail as optional and ask the user for what is missing. If the client can show forms (MCP elicitation), the user is asked in a form; otherwise the tool answers with what to ask in the chat and the model calls it again. Nothing is written before the user has confirmed a summary: through a form when possible, otherwise by calling again with `confirm` set to true.
 
 ## Read tools
 
@@ -27,6 +28,18 @@ The user's own camps.
 | Not included | prototype camps, members, activities                                                                              |
 
 Use it to see which camps exist and what they are called.
+
+### `list_camp_templates`
+
+The templates a new camp can start from.
+
+|          |                                                     |
+| -------- | --------------------------------------------------- |
+| Input    | none                                                |
+| Output   | per template: `name`, `motto`, `categories` it sets |
+| Requests | 2 (templates, categories)                           |
+
+Use it to see which templates `create_camp` accepts.
 
 ### `get_camp_members`
 
@@ -194,3 +207,19 @@ Which items of the camp checklists are ticked in which activities.
 | Requests | 2 (camps, periods) plus 6 (activities, categories, collaborations, checklists, items, content) |
 
 Items that only group other items are left out; sub-items are named with their parents.
+
+## Write tools
+
+Write tools change data in eCamp. They are not registered in read-only mode. They never delete anything.
+
+### `create_camp`
+
+Create a camp with one period.
+
+|          |                                                                                                                                                                                                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Input    | `title` (at most 32 characters), `start` and `end` (`DD.MM.YYYY` or `YYYY-MM-DD`, both days included), `periodName`, `template` (name of a template camp or `none`), optional `shortTitle`, `motto`, and `confirm` (set only after the user agreed to the summary) |
+| Output   | `name`, `title`, `motto`, `period` (with `days`), `template` and the `categories` the camp got from the template                                                                                                                                                   |
+| Requests | 4 before creating (camps, periods, templates) plus 2 when creating (the camp, its categories)                                                                                                                                                                      |
+
+Without `title`, `start`, `end`, `periodName` or `template` (when templates exist) the tool asks the user for them, see Conventions. A form also offers the optional `shortTitle` and `motto` once. The template decides which categories the new camp has; `none` creates a camp without categories. The summary shown for confirmation also says when you already have a camp with the same title. The user becomes administrator of the new camp. Extra periods, address and other camp details are not set by this tool.
