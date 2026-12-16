@@ -214,15 +214,15 @@ Write tools change data in eCamp. They are not registered in read-only mode. The
 
 ### `create_camp`
 
-Create a camp with one period.
+Create a camp with a main period and optionally further periods.
 
-|          |                                                                                                                                                                                                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Input    | `title` (at most 32 characters), `start` and `end` (`DD.MM.YYYY` or `YYYY-MM-DD`, both days included), `periodName`, `template` (name of a template camp or `none`), optional `shortTitle`, `motto`, and `confirm` (set only after the user agreed to the summary) |
-| Output   | `name`, `title`, `motto`, `period` (with `days`), `template` and the `categories` the camp got from the template                                                                                                                                                   |
-| Requests | 4 before creating (camps, periods, templates) plus 2 when creating (the camp, its categories)                                                                                                                                                                      |
+|          |                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `title` (at most 32 characters), `start` and `end` (`DD.MM.YYYY` or `YYYY-MM-DD`, both days included), `template` (name of a template camp or `none`), optional `periodName` ("Hauptlager" when not given), `morePeriods` (further periods with `name`, `start` and an `end` that defaults to `start`), `shortTitle`, `motto`, and `confirm` (set only after the user agreed to the summary) |
+| Output   | `name`, `title`, `motto`, `period` (with `days`), `template` and the `categories` the camp got from the template                                                                                                                                                                                                                                                                             |
+| Requests | 4 before creating (camps, periods, templates) plus 2 when creating (the camp, its categories)                                                                                                                                                                                                                                                                                                |
 
-Without `title`, `start`, `end`, `periodName` or `template` (when templates exist) the tool asks the user for them, see Conventions. A form also offers the optional `shortTitle` and `motto` once. The template decides which categories the new camp has; `none` creates a camp without categories. The summary shown for confirmation also says when you already have a camp with the same title. The user becomes administrator of the new camp. Extra periods, address and other camp details are not set by this tool.
+Without `title`, `start`, `end` or `template` (when templates exist) the tool asks the user for them, see Conventions. The template decides which categories the new camp has; `none` creates a camp without categories. The summary shown for confirmation also says when you already have a camp with the same title. The user becomes administrator of the new camp. Further periods, such as a preparation day before the camp, come from `morePeriods` and are created together with the camp; periods must not overlap. The address and other camp details are not set by this tool.
 
 ### `update_camp`
 
@@ -235,3 +235,15 @@ Change details of an existing camp.
 | Requests | 3 before changing (camps, periods, the camp) plus 1 when changing                                                                                                                                                                                                                                                                                                |
 
 The values to change come from the request. A detail the user named without a new value is listed in `askFor`, and a missing camp is asked the same way: one form with the choice of the user's camps and a field per detail, otherwise the chat. The confirmation shows one line per change (`Motto: Piraten → Weltraum`). Values equal to the current ones are left out; when nothing differs, nothing is sent. Maximum lengths: 32 characters for title and short title, 128 for motto and address, 64 for the course details. The sharing setting, periods and members are not changed by this tool.
+
+### `add_period`
+
+Add another period to an existing camp.
+
+|          |                                                                                                                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (name), `periodName` (at most 32 characters), `start` and `end` (`DD.MM.YYYY` or `YYYY-MM-DD`, both days included), and `confirm` (set only after the user agreed to the summary) |
+| Output   | `camp`, `period` (`description`, `start`, `end`, `days`) and `periodsInCamp`                                                                                                             |
+| Requests | 2 before adding (camps, periods) plus 1 when adding                                                                                                                                      |
+
+A missing camp and missing details are asked in one form (or in the chat), then the summary is confirmed. The days must not overlap a period the camp already has; the tool refuses them with the name and dates of that period. Changing or removing an existing period is not done by this tool.

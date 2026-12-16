@@ -5,9 +5,11 @@ import { ElicitRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { parseConfig } from '../../src/config.js'
 import { createServer } from '../../src/server.js'
 import {
+  allPeriods,
   campPayload,
   describeCamp,
   gaps,
+  overlapProblem,
   problems,
   resolveTemplate,
 } from '../../src/tools/admin.js'
@@ -16,6 +18,27 @@ const templates = [
   { id: 't1', title: 'J+S Kurs' },
   { id: 't2', title: 'J+S Lager' },
 ]
+
+describe('periods of a new camp', () => {
+  const main = { start: '2027-04-01', end: '2027-04-10', periodName: 'Hauptlager' }
+  const prep = { periodName: 'Vorbereitungstag', start: '2027-03-28', end: '2027-03-28' }
+
+  it('sorts all periods by start and finds overlaps', () => {
+    expect(allPeriods({ ...main, more: [prep] }).map((p) => p.periodName)).toEqual([
+      'Vorbereitungstag',
+      'Hauptlager',
+    ])
+    expect(overlapProblem(allPeriods({ ...main, more: [prep] }))).toBeUndefined()
+    expect(
+      overlapProblem(allPeriods({ ...main, more: [{ ...prep, end: '2027-04-01' }] })),
+    ).toContain('overlap')
+  })
+
+  it('checks the extra periods', () => {
+    expect(problems({ more: [{ ...prep, start: 'x' }] })).toHaveLength(1)
+    expect(problems({ more: [{ ...prep, end: '2027-03-01' }] })[0]).toContain('must not end')
+  })
+})
 
 describe('create_camp helpers', () => {
   it('reports invalid values in plain words', () => {
@@ -33,13 +56,7 @@ describe('create_camp helpers', () => {
   })
 
   it('lists what is still missing, and the template only when templates exist', () => {
-    expect(gaps({}, templates).map((g) => g.key)).toEqual([
-      'title',
-      'start',
-      'end',
-      'periodName',
-      'template',
-    ])
+    expect(gaps({}, templates).map((g) => g.key)).toEqual(['title', 'start', 'end', 'template'])
     expect(
       gaps({ title: 'a', start: '2027-07-12', end: '2027-07-13', periodName: 'p' }, []),
     ).toEqual([])
@@ -240,17 +257,13 @@ describe('create_camp', () => {
               content: {
                 start: '12.07.2027',
                 end: '19.07.2027',
-                periodName: 'Hauptlager',
                 template: 'none',
               },
             },
     })
     const done = await call({ title: 'Sola 2027' })
     expect(done.text).toContain('Camp created.')
-    expect(asked.map((a) => a.properties)).toEqual([
-      ['shortTitle', 'motto', 'start', 'end', 'periodName', 'template'],
-      ['confirm'],
-    ])
+    expect(asked.map((a) => a.properties)).toEqual([['start', 'end', 'template'], ['confirm']])
     expect(posts).toHaveLength(1)
     expect(posts[0]?.body).not.toHaveProperty('campPrototype')
   })
@@ -259,6 +272,54 @@ describe('create_camp', () => {
     const { call, posts } = await connect({ ask: () => ({ action: 'decline' }) })
     const result = await call({ ...full, confirm: true })
     expect(result.text).toBe('Cancelled. Nothing was created.')
+    expect(posts).toHaveLength(0)
+  })
+
+  it('names the period "Hauptlager" unless the user gave a name, without asking', async () => {
+    const { call, posts } = await connect()
+    const withoutName: Record<string, unknown> = { ...full }
+    delete withoutName.periodName
+    const preview = await call(withoutName)
+    expect(preview.text).toContain('Period: Hauptlager')
+    expect(preview.text).not.toContain('Ask the user')
+    await call({ ...withoutName, confirm: true })
+    await call({ ...full, periodName: 'Pfingstlager', confirm: true })
+    expect(
+      posts.map((p) => (p.body as { periods: { description: string }[] }).periods[0]?.description),
+    ).toEqual(['Hauptlager', 'Pfingstlager'])
+  })
+
+  it('creates a camp with a preparation day as a second period', async () => {
+    const { call, posts } = await connect()
+    const args = {
+      title: 'Wandern 2027',
+      motto: 'Zermatt',
+      start: '01.04.2027',
+      end: '10.04.2027',
+      template: 'J+S Kurs',
+      morePeriods: [{ name: 'Vorbereitungstag', start: '28.03.2027' }],
+    }
+    const preview = await call(args)
+    expect(preview.text).toContain('Period: Vorbereitungstag\nDates: 28.03.2027 (1 day)')
+    expect(preview.text).toContain('Period: Hauptlager\nDates: 01.04.2027 – 10.04.2027 (10 days)')
+    const done = await call({ ...args, confirm: true })
+    expect(done.text).toContain('"morePeriods"')
+    expect((posts[0]?.body as { periods: unknown[] }).periods).toEqual([
+      { description: 'Vorbereitungstag', start: '2027-03-28', end: '2027-03-28' },
+      { description: 'Hauptlager', start: '2027-04-01', end: '2027-04-10' },
+    ])
+  })
+
+  it('refuses overlapping or invalid extra periods', async () => {
+    const { call, posts } = await connect()
+    const overlap = await call({
+      ...full,
+      morePeriods: [{ name: 'Vorlager', start: '2027-07-10', end: '2027-07-13' }],
+      confirm: true,
+    })
+    expect(overlap.text).toContain('overlap')
+    const bad = await call({ ...full, morePeriods: [{ name: 'x', start: 'gestern' }] })
+    expect(bad.isError).toBe(true)
     expect(posts).toHaveLength(0)
   })
 

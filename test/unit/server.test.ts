@@ -184,6 +184,13 @@ describe('member e-mail addresses', () => {
 })
 
 describe('MCP server', () => {
+  it('tells the model not to talk about tools', async () => {
+    const { client, ready } = connect({})
+    open = client
+    await ready
+    expect(client.getInstructions()).toContain('never about tools')
+  })
+
   it('lists its read tools as read-only, and the write tools separately', async () => {
     const { client, ready } = connect({})
     open = client
@@ -193,6 +200,7 @@ describe('MCP server', () => {
     expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name)).toEqual([
       'create_camp',
       'update_camp',
+      'add_period',
     ])
     expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',

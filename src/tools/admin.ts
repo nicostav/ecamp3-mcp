@@ -8,6 +8,9 @@ import { loadCamps } from './camps.js'
 import { campLabel } from './resolve.js'
 import { dataResult, inputError, runTool, textResult, type ToolContext } from './result.js'
 
+/** Name of the period when the user gives none. */
+export const DEFAULT_PERIOD_NAME = 'Hauptlager'
+
 /** Template value that means: create the camp without categories from a template. */
 export const NO_TEMPLATE = 'none'
 
@@ -19,6 +22,14 @@ export interface CampDraft {
   end?: string
   periodName?: string
   template?: string
+  /** Further periods besides the main one, e.g. a preparation day. */
+  more?: ExtraPeriod[]
+}
+
+export interface ExtraPeriod {
+  periodName: string
+  start: string
+  end: string
 }
 
 export interface Template {
@@ -52,11 +63,50 @@ export function problems(draft: CampDraft): string[] {
   if (draft.start && draft.end && isDate(draft.start) && isDate(draft.end)) {
     if (draft.end < draft.start) found.push('The end date must not be before the start date.')
   }
+  for (const extra of draft.more ?? []) {
+    const name = JSON.stringify(extra.periodName)
+    tooLong(extra.periodName, 32, `period name ${name}`)
+    if (!isDate(extra.start) || !isDate(extra.end)) {
+      found.push(`The dates of the period ${name} must be real dates like 12.07.2027.`)
+    } else if (extra.end < extra.start) {
+      found.push(`The period ${name} must not end before it starts.`)
+    }
+  }
   return found
 }
 
+/** Pure: all periods of a draft that has its main period, sorted by start. */
+export function allPeriods(draft: {
+  start: string
+  end: string
+  periodName: string
+  more?: ExtraPeriod[]
+}): ExtraPeriod[] {
+  return [
+    { periodName: draft.periodName, start: draft.start, end: draft.end },
+    ...(draft.more ?? []),
+  ].sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/** Pure: the first pair of periods that overlap (periods of a camp must not), as a message. */
+export function overlapProblem(periods: readonly ExtraPeriod[]): string | undefined {
+  for (const [i, a] of periods.entries()) {
+    for (const b of periods.slice(i + 1)) {
+      if (a.start <= b.end && a.end >= b.start) {
+        return `The periods ${JSON.stringify(a.periodName)} and ${JSON.stringify(b.periodName)} overlap. Periods of a camp must not overlap.`
+      }
+    }
+  }
+  return undefined
+}
+
+const span = (p: { start: string; end: string }): string =>
+  p.start === p.end
+    ? `${euDate(p.start)} (1 day)`
+    : `${euDate(p.start)} – ${euDate(p.end)} (${daysBetween(p.start, p.end)} days)`
+
 export interface Gap {
-  key: 'title' | 'start' | 'end' | 'periodName' | 'template'
+  key: 'title' | 'start' | 'end' | 'template'
   /** What to ask, for the chat. */
   need: string
   question: Question
@@ -86,13 +136,6 @@ export function gaps(draft: CampDraft, templates: readonly Template[]): Gap[] {
       question: { type: 'string', title: 'Last day', description: 'e.g. 19.07.2027' },
     })
   }
-  if (!draft.periodName) {
-    found.push({
-      key: 'periodName',
-      need: 'the name of the period, e.g. "Hauptlager"',
-      question: { type: 'string', title: 'Name of the period' },
-    })
-  }
   if (!draft.template && templates.length) {
     const names = [...templates.map((t) => t.title), NO_TEMPLATE]
     found.push({
@@ -106,31 +149,6 @@ export function gaps(draft: CampDraft, templates: readonly Template[]): Gap[] {
     })
   }
   return found
-}
-
-const OPTIONAL: Record<'shortTitle' | 'motto', Question> = {
-  shortTitle: { type: 'string', title: 'Short title (optional)', maxLength: 32 },
-  motto: { type: 'string', title: 'Motto (optional)', maxLength: 128 },
-}
-
-/** Pure: the optional details not given yet. They are only asked in a form, once. */
-export function optionalQuestions(draft: CampDraft): Record<string, Question> {
-  return Object.fromEntries(
-    Object.entries(OPTIONAL).filter(([key]) => !draft[key as keyof typeof OPTIONAL]),
-  )
-}
-
-/** Pure: all questions of the form, in the order the user expects them. */
-export function formQuestions(
-  missing: readonly Gap[],
-  optional: Record<string, Question>,
-): Record<string, Question> {
-  const all: Record<string, Question> = {
-    ...Object.fromEntries(missing.map((g) => [g.key, g.question])),
-    ...optional,
-  }
-  const order = ['title', 'shortTitle', 'motto', 'start', 'end', 'periodName', 'template']
-  return Object.fromEntries(order.filter((k) => k in all).map((k) => [k, all[k]!]))
 }
 
 const normalize = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -161,13 +179,11 @@ export function campPayload(
     ...(draft.motto ? { motto: draft.motto } : {}),
     printYSLogoOnPicasso: false,
     ...(templateIri ? { campPrototype: templateIri } : {}),
-    periods: [
-      {
-        start: draft.start,
-        end: draft.end,
-        ...(draft.periodName ? { description: draft.periodName } : {}),
-      },
-    ],
+    periods: allPeriods(draft).map((p) => ({
+      start: p.start,
+      end: p.end,
+      description: p.periodName,
+    })),
   }
 }
 
@@ -181,8 +197,7 @@ export function describeCamp(
     `Title: ${draft.title}`,
     ...(draft.shortTitle ? [`Short title: ${draft.shortTitle}`] : []),
     ...(draft.motto ? [`Motto: ${draft.motto}`] : []),
-    `Period: ${draft.periodName}`,
-    `Dates: ${euDate(draft.start)} – ${euDate(draft.end)} (${daysBetween(draft.start, draft.end)} days)`,
+    ...allPeriods(draft).flatMap((p) => [`Period: ${p.periodName}`, `Dates: ${span(p)}`]),
     `Template: ${template ? template.title : 'none (no categories)'}`,
     ...(duplicate ? ['', 'Note: you already have a camp with this title.'] : []),
   ].join('\n')
@@ -215,7 +230,8 @@ export function registerAdminTools(server: McpServer, ctx: ToolContext): void {
     {
       title: 'Create a camp',
       description:
-        'Create a new camp with one period (first and last day). Use it when the user wants a ' +
+        'Create a new camp with one main period (first and last day), and optionally further ' +
+        'periods such as a preparation day (morePeriods). Use it when the user wants a ' +
         'new camp; do not use it to change an existing camp. Call it right away, even with no ' +
         'details at all: it asks the user for everything that is missing, so do not ask the ' +
         'user in the chat beforehand and do not look up templates first. Pass only what the ' +
@@ -232,7 +248,24 @@ export function registerAdminTools(server: McpServer, ctx: ToolContext): void {
           .describe('Name of the template (sets the categories), or "none"'),
         shortTitle: z.string().optional().describe('Optional short title, at most 32 characters'),
         motto: z.string().optional().describe('Optional motto, e.g. "Piraten"'),
-        periodName: z.string().optional().describe('Name of the period, e.g. "Hauptlager"'),
+        periodName: z
+          .string()
+          .optional()
+          .describe(
+            'Name of the period, only when the user names it; otherwise "Hauptlager" is used',
+          ),
+        morePeriods: z
+          .array(
+            z.object({
+              name: z.string().describe('Name of the period, e.g. "Vorbereitungstag"'),
+              start: z.string().describe('First day with the year, e.g. "2027-03-28"'),
+              end: z.string().optional().describe('Last day; leave out for a single day'),
+            }),
+          )
+          .optional()
+          .describe(
+            'Further periods the user mentions besides the main one, e.g. a preparation day before the camp',
+          ),
         confirm: z
           .boolean()
           .optional()
@@ -245,9 +278,17 @@ export function registerAdminTools(server: McpServer, ctx: ToolContext): void {
         openWorldHint: true,
       },
     },
-    ({ confirm, ...input }) =>
+    ({ confirm, morePeriods, ...input }) =>
       runTool(ctx, async () => {
         let draft: CampDraft = merge({}, input as Answers)
+        const more = (morePeriods ?? []).flatMap((p) => {
+          const name = clean(p.name)
+          const start = clean(p.start)
+          return name && start
+            ? [{ periodName: name, start: isoDate(start), end: isoDate(clean(p.end) ?? start) }]
+            : []
+        })
+        if (more.length) draft = { ...draft, more }
         const wrong = problems(draft)
         if (wrong.length) return inputError(wrong.join(' '))
 
@@ -260,12 +301,11 @@ export function registerAdminTools(server: McpServer, ctx: ToolContext): void {
 
         // Missing details: ask in a form when the client can show one, otherwise in the chat.
         let missing = gaps(draft, templates)
-        const optional = optionalQuestions(draft)
-        if ((missing.length || Object.keys(optional).length) && canAsk(server)) {
+        if (missing.length && canAsk(server)) {
           const reply = await ask(
             server,
             'Details of the new camp.',
-            formQuestions(missing, optional),
+            Object.fromEntries(missing.map((g) => [g.key, g.question])),
             missing.map((g) => g.key),
           )
           if (reply && !reply.accepted) return textResult('Cancelled. Nothing was created.')
@@ -282,8 +322,12 @@ export function registerAdminTools(server: McpServer, ctx: ToolContext): void {
               'Then repeat the request with all details.',
           )
         }
-        const ready = draft as Required<Pick<CampDraft, 'title' | 'start' | 'end' | 'periodName'>> &
-          CampDraft
+        const ready = {
+          ...draft,
+          periodName: draft.periodName ?? DEFAULT_PERIOD_NAME,
+        } as Required<Pick<CampDraft, 'title' | 'start' | 'end' | 'periodName'>> & CampDraft
+        const overlap = overlapProblem(allPeriods(ready))
+        if (overlap) return inputError(overlap)
         const template = draft.template ? resolveTemplate(draft.template, templates) : null
 
         // Confirmation: a form when possible (the user answers directly), else `confirm`.
@@ -315,16 +359,26 @@ export function registerAdminTools(server: McpServer, ctx: ToolContext): void {
           name: campLabel({
             title: body.title,
             shortTitle: body.shortTitle,
-            periods: [{ start: ready.start }],
+            periods: allPeriods(ready),
           }),
           title: body.title,
           ...(body.motto ? { motto: body.motto } : {}),
           period: {
-            ...(ready.periodName ? { description: ready.periodName } : {}),
+            description: ready.periodName,
             start: ready.start,
             end: ready.end,
             days: daysBetween(ready.start, ready.end),
           },
+          ...(ready.more?.length
+            ? {
+                morePeriods: ready.more.map((p) => ({
+                  description: p.periodName,
+                  start: p.start,
+                  end: p.end,
+                  days: daysBetween(p.start, p.end),
+                })),
+              }
+            : {}),
           template: template?.title ?? null,
           categories: categories.items.map((c) => `${c.short} ${c.name}`),
         })

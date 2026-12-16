@@ -319,5 +319,44 @@ describe('MCP server (live)', () => {
       const cleared = await call('update_camp', { camp: 'mcp-test-camp', motto: '', confirm: true })
       expect(jsonOf(cleared.out).changed[0]).toMatchObject({ from: 'Weltraum', to: null })
     }, 60_000)
+
+    it('add_period adds a second period and refuses an overlapping one', async () => {
+      const args = {
+        camp: 'mcp-test-camp',
+        periodName: 'Nachlager',
+        start: '2031-08-20',
+        end: '2031-08-22',
+      }
+      const overlap = await call('add_period', { ...args, start: '2031-07-15', confirm: true })
+      expect(overlap.isError).toBe(true)
+      expect(overlap.out).toContain('overlap')
+
+      expect((await call('add_period', args)).out).toContain('Not added yet.')
+      const added = await call('add_period', { ...args, confirm: true })
+      expect(added.isError).toBe(false)
+      expect(jsonOf(added.out)).toMatchObject({
+        period: { description: 'Nachlager', start: '2031-08-20', end: '2031-08-22', days: 3 },
+        periodsInCamp: 2,
+      })
+      const overview = await call('get_camp_overview', { camp: 'mcp-test-camp' })
+      expect(jsonOf(overview.out).periods).toHaveLength(2)
+    }, 60_000)
+
+    it('create_camp creates a preparation day as a second period', async () => {
+      const created = await call('create_camp', {
+        title: 'mcp-test-prep',
+        start: '2031-04-01',
+        end: '2031-04-10',
+        template: 'none',
+        morePeriods: [{ name: 'Vorbereitungstag', start: '28.03.2031' }],
+        confirm: true,
+      })
+      expect(created.isError).toBe(false)
+      expect(jsonOf(created.out).morePeriods).toEqual([
+        { description: 'Vorbereitungstag', start: '2031-03-28', end: '2031-03-28', days: 1 },
+      ])
+      const overview = await call('get_camp_overview', { camp: 'mcp-test-prep' })
+      expect(jsonOf(overview.out).periods.map((p: { days: number }) => p.days)).toEqual([1, 10])
+    }, 60_000)
   })
 })
