@@ -366,11 +366,41 @@ describe('MCP server (live)', () => {
       const sola = list.find((c) => c.name.startsWith('Sola 2025'))
       expect(sola).toBeDefined()
       const overview = jsonOf((await call('get_camp_overview', { camp: sola!.name })).out)
-      const first = overview.periods[0] as { start: string }
-      const shifted = new Date(Date.parse(first.start) + 7 * 86_400_000).toISOString().slice(0, 10)
-      const result = await call('update_period', { camp: sola!.name, start: shifted })
-      expect(result.isError).toBe(false)
+      const first = overview.periods[0] as { start: string; end: string }
+      const shift = (day: string): string =>
+        new Date(Date.parse(day) + 7 * 86_400_000).toISOString().slice(0, 10)
+      const result = await call('update_period', {
+        camp: sola!.name,
+        start: shift(first.start),
+        end: shift(first.end),
+      })
+      expect(result.isError, result.out).toBe(false)
       expect(result.out).toMatch(/activities are scheduled|already|overlap|Not changed yet|outside/)
+    }, 60_000)
+
+    it('add_category and update_category create and change a category', async () => {
+      const base = { camp: 'mcp-test-camp' }
+      const add = await call('add_category', {
+        ...base,
+        name: 'Testkategorie',
+        short: 'TK',
+        color: 'purple',
+        confirm: true,
+      })
+      expect(add.isError).toBe(false)
+      expect(jsonOf(add.out).category).toMatchObject({ short: 'TK', color: 'Purple' })
+      const change = await call('update_category', {
+        ...base,
+        category: 'TK',
+        color: 'red',
+        numbering: 'capital letters',
+        confirm: true,
+      })
+      expect(change.isError).toBe(false)
+      expect(jsonOf(change.out).category).toMatchObject({
+        color: 'Red',
+        numbering: 'capital letters',
+      })
     }, 60_000)
 
     it('create_camp creates a preparation day as a second period', async () => {

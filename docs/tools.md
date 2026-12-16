@@ -259,3 +259,27 @@ Change the name, first day or last day of an existing period.
 | Requests | 4 before changing (camps, periods, the camp's periods, schedule entries) plus 1 when changing                                                                                                                                                                                      |
 
 A missing camp or new value is asked in one form (or in the chat), a missing period is chosen from the camp's periods when it has several. The confirmation shows one line per change. When the first day changes and activities are scheduled in the period, the user decides whether they move along with it (same times relative to the start) or stay on their dates; in a form this is part of the confirmation, otherwise the tool asks for `moveProgramme`. The tool refuses days that overlap another period of the camp and days that would leave scheduled activities outside the period.
+
+### `add_category`
+
+Add a category (a type of programme with a short name, colour and numbering) to a camp.
+
+|          |                                                                                                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (name), `name` (at most 32 characters), `short` (at most 16), `color` (Red, Orange, Yellow, Green, Blue, Purple, Pink, Brown, Grey, or `#RRGGBB`), `numbering` and `confirm` (set only after the user agreed) |
+| Output   | `camp`, `category` (`name`, `short`, `color`, `numbering`)                                                                                                                                                           |
+| Requests | 2 before adding (camps, periods) plus 1 when adding                                                                                                                                                                  |
+
+`numbering` is `numbers` (default, not asked), `lowercase letters`, `capital letters`, `lowercase roman numerals`, `capital roman numerals` or `none`. A missing camp, name, short name or colour is asked in one form (or in the chat). Nothing is added before the user confirms the summary.
+
+### `update_category`
+
+Change the name, short name, colour or numbering of an existing category.
+
+|          |                                                                                                                                                          |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (name), `category` (name or short name), any of `name`, `short`, `color`, `numbering`, `askFor` (details named without a new value) and `confirm` |
+| Output   | `camp`, `category` (`name`, `short`, `color`, `numbering`)                                                                                               |
+| Requests | 3 before changing (camps, periods, the camp's categories) plus 1 when changing                                                                           |
+
+A missing camp or new value is asked in one form, a missing category is chosen from the camp's categories. The confirmation lists only what differs; only those fields are sent.

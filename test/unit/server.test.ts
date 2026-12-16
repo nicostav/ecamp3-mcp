@@ -202,6 +202,8 @@ describe('MCP server', () => {
       'update_camp',
       'add_period',
       'update_period',
+      'add_category',
+      'update_category',
     ])
     expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',
