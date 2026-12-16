@@ -1,0 +1,226 @@
+{
+  "manifest_version": "0.3",
+  "name": "ecamp3-mcp",
+  "display_name": "eCamp",
+  "version": "0.0.0",
+  "description": "Plan camps with eCamp: create camps and activities, fill them with content and get reports.",
+  "long_description": "Unofficial extension for eCamp v3 (not developed or endorsed by the eCamp team). It signs in with your eCamp e-mail address and password and lets the assistant read your camps, create camps and activities, fill them with content, and compute reports such as programme hours per category or the activities per person. Changes are only written after you confirm a summary.",
+  "author": {
+    "name": "nicostav"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nicostav/ecamp3-mcp"
+  },
+  "license": "MIT",
+  "keywords": ["ecamp", "camp", "planning", "scouts"],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": ["${__dirname}/server/index.js"],
+      "env": {
+        "ECAMP_API_URL": "${user_config.api_url}",
+        "ECAMP_EMAIL": "${user_config.email}",
+        "ECAMP_PASSWORD": "${user_config.password}",
+        "ECAMP_READ_ONLY": "${user_config.read_only}",
+        "ECAMP_ALLOWED_CAMPS": "${user_config.allowed_camps}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "list_camps",
+      "description": "List the user's eCamp camps with name, title, motto, their role (guest, member or administrator) and the periods with start and end dates."
+    },
+    {
+      "name": "list_camp_templates",
+      "description": "List the templates a new camp can start from, each with the categories it sets."
+    },
+    {
+      "name": "get_camp_members",
+      "description": "List the people in one camp with their e-mail address, role (administrator, member or guest) and status."
+    },
+    {
+      "name": "get_current_user",
+      "description": "The name and e-mail address of the user who is logged in to eCamp."
+    },
+    {
+      "name": "get_camp_overview",
+      "description": "Summary of one camp: motto, periods with number of days, number of members, days without a responsible person, number of material items, the categories with number of activities and scheduled hours, and how many activities have which progress label."
+    },
+    {
+      "name": "list_activities",
+      "description": "List the activities (blocks) of one camp with category, location, progress label, times and responsible people, sorted by time."
+    },
+    {
+      "name": "get_activity",
+      "description": "Everything about one activity: category, location, progress label, times, responsible people and its content (texts, storyboard, material) as Markdown."
+    },
+    {
+      "name": "program_stats",
+      "description": "Programme time in hours per category and per day, with the share of each category."
+    },
+    {
+      "name": "responsibility_report",
+      "description": "For one camp: how many activities and how many programme hours each person is responsible for, split by category, with the activities listed."
+    },
+    {
+      "name": "find_incomplete_activities",
+      "description": "Finds unfinished or incomplete activities, i.e."
+    },
+    {
+      "name": "material_summary",
+      "description": "The material of one camp, added up per article and unit: total quantity, the material lists it belongs to (e.g."
+    },
+    {
+      "name": "get_schedule",
+      "description": "The programme of one camp as a timeline: for each day the time slots in order with time, title, category, location and responsible people."
+    },
+    {
+      "name": "find_conflicts",
+      "description": "Finds scheduling problems in a camp: a person responsible for two activities at the same time, a location used by two activities at the same time, and time slots outside the camp periods."
+    },
+    {
+      "name": "get_day_responsibles",
+      "description": "Who is responsible for which day of a camp (day responsibles, not activities), with the days that have nobody responsible."
+    },
+    {
+      "name": "search_activities",
+      "description": "Free-text search over the titles, locations and content (texts, storyboards, material) of activities, to find programme from this or earlier camps, e.g."
+    },
+    {
+      "name": "get_checklist_coverage",
+      "description": "Which items of the camp checklists (e.g."
+    },
+    {
+      "name": "create_camp",
+      "description": "Create a new camp with one main period (first and last day), and optionally further periods such as a preparation day (morePeriods)."
+    },
+    {
+      "name": "update_camp",
+      "description": "Change details of an existing camp: title, short title, motto, address (location, street, zip code, city) and the course details (organizer, kind of camp, coach, course number, course kind, training advisor)."
+    },
+    {
+      "name": "add_period",
+      "description": "Add another period (a name with a first and last day) to an existing camp, for example a second week."
+    },
+    {
+      "name": "update_period",
+      "description": "Change the name, first day or last day of an existing period of a camp, for example to shift a camp by a week."
+    },
+    {
+      "name": "add_category",
+      "description": "Add a category (a type of programme such as sports or meals, with a short name, a colour and a numbering style) to an existing camp."
+    },
+    {
+      "name": "update_category",
+      "description": "Change the name, short name, colour or numbering of an existing category of a camp."
+    },
+    {
+      "name": "add_activity_state",
+      "description": "Add an activity state (the progress of an activity, such as \"In planning\" or \"Ready\") to an existing camp."
+    },
+    {
+      "name": "update_activity_state",
+      "description": "Rename an existing activity state (the progress of an activity, such as \"In planning\") of a camp."
+    },
+    {
+      "name": "invite_member",
+      "description": "Invite a person by e-mail address to an existing camp, with a role: guest (read only), member (can edit the programme) or administrator (manages the camp, members included)."
+    },
+    {
+      "name": "update_member_role",
+      "description": "Change the role of someone who is already in a camp (or invited): guest (read only), member (can edit the programme) or administrator (manages the camp, members included)."
+    },
+    {
+      "name": "create_activity",
+      "description": "Create an activity (a block of the programme) in an existing camp: a title, a category and a time slot."
+    },
+    {
+      "name": "update_activity",
+      "description": "Change the title, location, category or state of an existing activity."
+    },
+    {
+      "name": "schedule_activity",
+      "description": "Give an existing activity another time slot, or move one of its time slots."
+    },
+    {
+      "name": "assign_responsible",
+      "description": "Make a member of the camp responsible for an activity, in addition to those who already are."
+    },
+    {
+      "name": "remove_responsible",
+      "description": "Take a person off the responsible people of an activity."
+    },
+    {
+      "name": "add_text_section",
+      "description": "Add a new text block (a heading and some text) to the content of an activity."
+    },
+    {
+      "name": "update_text_section",
+      "description": "Replace or extend the text of an existing text block of an activity, e.g."
+    },
+    {
+      "name": "update_storyboard",
+      "description": "Add a row to the storyboard (the table with time, program and responsible) of an activity, or change a row."
+    },
+    {
+      "name": "add_material_item",
+      "description": "Add an item to the material of an activity, e.g."
+    },
+    {
+      "name": "get_material_lists",
+      "description": "The material lists of a camp (e.g."
+    },
+    {
+      "name": "add_material_list",
+      "description": "Add a material list (a place to collect material for shopping or packing, such as \"Baumarkt\" or \"Lebensmittel\") to an existing camp."
+    },
+    {
+      "name": "update_material_list",
+      "description": "Rename a material list of a camp, e.g."
+    }
+  ],
+  "user_config": {
+    "api_url": {
+      "type": "string",
+      "title": "eCamp address",
+      "description": "Address of your eCamp installation, e.g. https://app.ecamp3.ch",
+      "required": true,
+      "default": "https://app.ecamp3.ch"
+    },
+    "email": {
+      "type": "string",
+      "title": "E-mail address",
+      "description": "The e-mail address of your eCamp account",
+      "required": true
+    },
+    "password": {
+      "type": "string",
+      "title": "Password",
+      "description": "Your eCamp password. If you sign in with MiData or Google, set a password in your eCamp profile first.",
+      "required": true,
+      "sensitive": true
+    },
+    "read_only": {
+      "type": "boolean",
+      "title": "Read only",
+      "description": "Only read camps and create reports; never change anything",
+      "required": false,
+      "default": false
+    },
+    "allowed_camps": {
+      "type": "string",
+      "title": "Allowed camps (advanced)",
+      "description": "Comma-separated camp IDs that may be changed. Leave empty to allow all your camps.",
+      "required": false
+    }
+  },
+  "compatibility": {
+    "runtimes": {
+      "node": ">=20"
+    }
+  }
+}

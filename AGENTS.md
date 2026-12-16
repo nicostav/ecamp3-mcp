@@ -42,10 +42,19 @@ src/
   reports/            # pure functions for reports (no I/O, easy to test)
   render/
     html.ts           # Markdown <-> allowed HTML
+manifest.json         # desktop extension (.mcpb): install form and tool list
+scripts/release.mjs   # release notes from CHANGELOG.md, version stamping
 test/
   unit/
   integration/
 ```
+
+### Release
+
+- Tag `vX.Y.Z` builds and publishes the `.mcpb` (`.github/workflows/release.yml`); the tag is the version, `package.json` and `manifest.json` keep `0.0.0` and are stamped at build time.
+- Before tagging, rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` and add a new empty `## [Unreleased]`. The release notes are that section; the workflow fails without it.
+- `manifest.json` lists every tool; a unit test fails when the list and the registered tools differ. Add the tool there in the same commit as the tool.
+- Build locally: `npm run package` (Docker, writes `dist-mcpb/`; add `--build-arg VERSION=x.y.z` via `docker build` for a specific version).
 
 ---
 
