@@ -146,3 +146,15 @@ The programme of one camp as a timeline.
 | Requests | 5 (camps, periods, activities, categories, collaborations)                                                                               |
 
 One entry per time slot: an activity with several slots appears once per slot, on the day the slot starts. `end` has a date when it is on another day. Activities without a time slot are left out; `list_activities` and `find_incomplete_activities` show them.
+
+### `find_conflicts`
+
+Scheduling problems in a camp.
+
+|          |                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string, optional: all your camps when left out), `checks` (optional: `person double-booked`, `location double-booked`, `outside period`; default all) |
+| Output   | per camp: `conflicts` (total number) and `list` (at most 100): `type`, `who` (person or location), `first` and `second` (title, start, end)                   |
+| Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations)                                                                                   |
+
+Two slots conflict when they overlap and belong to different activities; slots that only touch (one ends when the next starts) do not. Parallel activities of different people in different places are not reported. Persons and locations are compared case-insensitively; empty locations are ignored. A slot is outside the periods when it starts before the first day, or ends after midnight at the end of the last day of every period.

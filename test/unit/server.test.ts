@@ -190,6 +190,7 @@ describe('MCP server', () => {
     await ready
     const { tools } = await client.listTools()
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'find_conflicts',
       'find_incomplete_activities',
       'get_activity',
       'get_camp_members',

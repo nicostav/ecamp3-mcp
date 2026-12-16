@@ -167,4 +167,17 @@ describe('MCP server (live)', () => {
     expect(one.days).toHaveLength(1)
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
+
+  it('find_conflicts reports scheduling problems of a camp', async () => {
+    const { isError, out } = await call('find_conflicts', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(typeof json.conflicts).toBe('number')
+    expect(Array.isArray(json.list)).toBe(true)
+    const outside = jsonOf(
+      (await call('find_conflicts', { camp: 'Sola 2025', checks: ['outside period'] })).out,
+    )
+    expect(outside.list.every((c: { type: string }) => c.type === 'outside period')).toBe(true)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
 })

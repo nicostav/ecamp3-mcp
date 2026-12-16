@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { findIncomplete } from '../../src/reports/incomplete.js'
+import { findConflicts } from '../../src/reports/conflicts.js'
 import { materialSummary } from '../../src/reports/material.js'
 import { dailySchedule } from '../../src/reports/schedule.js'
 import type { MaterialItem } from '../../src/client/types.js'
@@ -289,5 +290,83 @@ describe('dailySchedule', () => {
   it('limits to one day and skips activities without time slot', () => {
     expect(dailySchedule(list, '2027-07-12').map((d) => d.date)).toEqual(['2027-07-12'])
     expect(dailySchedule(list, '2030-01-01')).toEqual([])
+  })
+})
+
+describe('findConflicts', () => {
+  const periods = [{ start: '2027-07-12', end: '2027-07-13' }]
+  const who = (a: ActivityInfo, location: string, ...people: string[]): ActivityInfo => ({
+    ...a,
+    location,
+    responsible: people,
+  })
+  const slot = (title: string, start: string, end: string, location: string, ...people: string[]) =>
+    who(act(title, null, [[start, end]]), location, ...people)
+
+  it('finds a person responsible for overlapping activities', () => {
+    const found = findConflicts(
+      [
+        slot('A', '2027-07-12 09:00', '2027-07-12 11:00', '', 'Anna', 'Ben'),
+        slot('B', '2027-07-12 10:00', '2027-07-12 12:00', '', 'anna'),
+        slot('C', '2027-07-12 11:00', '2027-07-12 12:00', '', 'Ben'),
+      ],
+      periods,
+    )
+    expect(found).toEqual([
+      {
+        type: 'person double-booked',
+        who: 'Anna',
+        first: { title: 'A', start: '2027-07-12 09:00', end: '2027-07-12 11:00' },
+        second: { title: 'B', start: '2027-07-12 10:00', end: '2027-07-12 12:00' },
+      },
+    ])
+  })
+
+  it('finds a location used twice at the same time, ignoring empty locations', () => {
+    const found = findConflicts(
+      [
+        slot('A', '2027-07-12 09:00', '2027-07-12 11:00', 'Forest'),
+        slot('B', '2027-07-12 10:00', '2027-07-12 12:00', 'forest'),
+        slot('C', '2027-07-12 10:00', '2027-07-12 12:00', ''),
+        slot('D', '2027-07-12 10:00', '2027-07-12 12:00', ''),
+      ],
+      periods,
+    )
+    expect(found.map((c) => [c.type, c.who, c.first.title, c.second?.title])).toEqual([
+      ['location double-booked', 'Forest', 'A', 'B'],
+    ])
+  })
+
+  it('does not report parallel activities of different people or touching slots', () => {
+    expect(
+      findConflicts(
+        [
+          slot('A', '2027-07-12 09:00', '2027-07-12 10:00', 'Hall', 'Anna'),
+          slot('B', '2027-07-12 10:00', '2027-07-12 11:00', 'Hall', 'Anna'),
+          slot('C', '2027-07-12 09:00', '2027-07-12 11:00', 'Field', 'Ben'),
+        ],
+        periods,
+      ),
+    ).toEqual([])
+  })
+
+  it('finds slots outside the periods; the last day may end at midnight', () => {
+    const found = findConflicts(
+      [
+        slot('Early', '2027-07-11 22:00', '2027-07-11 23:00', ''),
+        slot('Night', '2027-07-13 22:00', '2027-07-14 00:00', ''),
+        slot('Late', '2027-07-13 23:00', '2027-07-14 01:00', ''),
+      ],
+      periods,
+    )
+    expect(found.map((c) => [c.type, c.first.title])).toEqual([
+      ['outside period', 'Early'],
+      ['outside period', 'Late'],
+    ])
+  })
+
+  it('limits the checks', () => {
+    const list = [slot('Early', '2027-07-11 22:00', '2027-07-11 23:00', '')]
+    expect(findConflicts(list, periods, ['person double-booked'])).toEqual([])
   })
 })

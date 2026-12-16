@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
+import { CONFLICT_CHECKS, findConflicts } from '../reports/conflicts.js'
 import { CHECKS, findIncomplete } from '../reports/incomplete.js'
 import { materialSummary } from '../reports/material.js'
 import { dailySchedule } from '../reports/schedule.js'
@@ -243,6 +244,59 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
             ? `${slots} time slots on ${days.length} day${days.length === 1 ? '' : 's'}.`
             : 'No time slots found.',
           { camp: campLabel(camp), days },
+        )
+      }),
+  )
+
+  server.registerTool(
+    'find_conflicts',
+    {
+      title: 'Scheduling conflicts',
+      description:
+        'Finds scheduling problems in a camp: a person responsible for two activities at the ' +
+        'same time, a location used by two activities at the same time, and time slots outside ' +
+        'the camp periods. Activities that merely run in parallel are fine and not reported. ' +
+        'Give a camp by name, or leave it out to check all your camps. Optional "checks" limits ' +
+        'what is looked for.',
+      inputSchema: {
+        camp: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Name or title of the camp, e.g. "Sola 2025". Leave out for all your camps'),
+        checks: z
+          .array(z.enum(CONFLICT_CHECKS))
+          .optional()
+          .describe(
+            'What to look for: "person double-booked", "location double-booked", "outside period". Default: all',
+          ),
+      },
+      annotations: readOnly,
+    },
+    ({ camp: query, checks }) =>
+      runTool(ctx, async () => {
+        const me = await ctx.client.currentUserIri()
+        const all = await loadCamps(ctx, me)
+        const camps = query ? [resolveCamp(query, all)] : all
+        const reports = []
+        for (const camp of camps) {
+          const { activities } = await loadCampDataFor(ctx, camp, me)
+          const conflicts = findConflicts(
+            activities,
+            camp.periods,
+            checks?.length ? checks : undefined,
+          )
+          reports.push({
+            camp: campLabel(camp),
+            conflicts: conflicts.length,
+            // Keep the result small; the count above is the full number.
+            list: conflicts.slice(0, 100),
+          })
+        }
+        const total = reports.reduce((sum, r) => sum + r.conflicts, 0)
+        return dataResult(
+          `${total} conflicts in ${reports.length} camp${reports.length === 1 ? '' : 's'}.`,
+          reports.length === 1 ? reports[0] : reports,
         )
       }),
   )
