@@ -134,3 +134,15 @@ Material of one camp, added up.
 | Requests | 5 (camps, periods, activities, categories, collaborations) plus 3 (material items, material lists, content nodes)                                      |
 
 Articles are matched case-insensitively and entries with different units stay separate rows. Entries without an article are skipped. An unknown list name returns the camp's lists. Entries that belong to a list but to no activity (for example a packing list) have an empty `activities`.
+
+### `get_schedule`
+
+The programme of one camp as a timeline.
+
+|          |                                                                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string), `date` (`YYYY-MM-DD`, optional: one day only)                                                                           |
+| Output   | `days`, each with `date` and `slots` in time order: `start`, `end`, `title`, `number`, `category`, `location`, `progress`, `responsible` |
+| Requests | 5 (camps, periods, activities, categories, collaborations)                                                                               |
+
+One entry per time slot: an activity with several slots appears once per slot, on the day the slot starts. `end` has a date when it is on another day. Activities without a time slot are left out; `list_activities` and `find_incomplete_activities` show them.

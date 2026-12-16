@@ -151,4 +151,20 @@ describe('MCP server (live)', () => {
     expect(unknown.isError).toBe(true)
     expect(unknown.out).toContain('Coop')
   })
+
+  it('get_schedule returns the programme per day in time order', async () => {
+    const { isError, out } = await call('get_schedule', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.days.length).toBeGreaterThan(0)
+    for (const day of json.days) {
+      const starts = day.slots.map((s: { start: string }) => s.start)
+      expect(starts).toEqual([...starts].sort())
+    }
+    const one = jsonOf(
+      (await call('get_schedule', { camp: 'Sola 2025', date: json.days[0].date })).out,
+    )
+    expect(one.days).toHaveLength(1)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
 })

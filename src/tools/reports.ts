@@ -2,6 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { CHECKS, findIncomplete } from '../reports/incomplete.js'
 import { materialSummary } from '../reports/material.js'
+import { dailySchedule } from '../reports/schedule.js'
 import { programStats } from '../reports/program.js'
 import { responsibilityReport } from '../reports/responsibility.js'
 import { linkHref } from '../client/hal.js'
@@ -212,6 +213,37 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
           camp: campLabel(camp),
           ...summary,
         })
+      }),
+  )
+
+  server.registerTool(
+    'get_schedule',
+    {
+      title: 'Programme as a timeline',
+      description:
+        'The programme of one camp as a timeline: for each day the time slots in order with ' +
+        'time, title, category, location and responsible people. Optional "date" (YYYY-MM-DD) ' +
+        'shows one day only. Activities with several time slots appear once per slot. Does not ' +
+        'return the content of the activities.',
+      inputSchema: {
+        camp: z.string().min(1).describe('Name or title of the camp, e.g. "Sola 2025"'),
+        date: date.optional().describe('Only this day, e.g. "2027-07-12"'),
+      },
+      annotations: readOnly,
+    },
+    ({ camp: query, date: day }) =>
+      runTool(ctx, async () => {
+        const me = await ctx.client.currentUserIri()
+        const camp = resolveCamp(query, await loadCamps(ctx, me))
+        const { activities } = await loadCampDataFor(ctx, camp, me)
+        const days = dailySchedule(activities, day)
+        const slots = days.reduce((sum, d) => sum + d.slots.length, 0)
+        return dataResult(
+          slots
+            ? `${slots} time slots on ${days.length} day${days.length === 1 ? '' : 's'}.`
+            : 'No time slots found.',
+          { camp: campLabel(camp), days },
+        )
       }),
   )
 }

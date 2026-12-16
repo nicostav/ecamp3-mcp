@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { findIncomplete } from '../../src/reports/incomplete.js'
 import { materialSummary } from '../../src/reports/material.js'
+import { dailySchedule } from '../../src/reports/schedule.js'
 import type { MaterialItem } from '../../src/client/types.js'
 import { programStats } from '../../src/reports/program.js'
 import { responsibilityReport } from '../../src/reports/responsibility.js'
@@ -251,5 +252,42 @@ describe('materialSummary', () => {
 
   it('handles no material', () => {
     expect(materialSummary([], lists, nodes)).toEqual({ rows: [], entries: 0 })
+  })
+})
+
+describe('dailySchedule', () => {
+  const list = [
+    { ...activities[2]!, location: 'Forest', responsible: ['Anna'] },
+    activities[0]!,
+    activities[1]!,
+    activities[3]!,
+    act('Night game', ['LS', 'Lagersport'], [['2027-07-13 22:00', '2027-07-14 01:00']]),
+  ]
+
+  it('orders the slots of each day by time, one entry per slot', () => {
+    const days = dailySchedule(list)
+    expect(days.map((d) => [d.date, d.slots.map((s) => `${s.start} ${s.title}`)])).toEqual([
+      ['2027-07-12', ['09:00 Game', '12:00 Lunch']],
+      ['2027-07-13', ['09:00 Hike', '14:00 Hike', '22:00 Night game']],
+    ])
+  })
+
+  it('keeps the date of an end on another day and leaves out empty fields', () => {
+    const [, second] = dailySchedule(list)
+    expect(second?.slots[0]).toEqual({
+      start: '09:00',
+      end: '12:00',
+      title: 'Hike',
+      number: '1.1',
+      category: 'LS Lagersport',
+      location: 'Forest',
+      responsible: ['Anna'],
+    })
+    expect(second?.slots[2]?.end).toBe('2027-07-14 01:00')
+  })
+
+  it('limits to one day and skips activities without time slot', () => {
+    expect(dailySchedule(list, '2027-07-12').map((d) => d.date)).toEqual(['2027-07-12'])
+    expect(dailySchedule(list, '2030-01-01')).toEqual([])
   })
 })
