@@ -49,6 +49,19 @@ export interface ActivityResponsible extends HalResource {
   id: string
 }
 
+export interface DayResponsible extends HalResource {
+  id: string
+}
+
+/** Embeds `dayResponsibles` (each links `campCollaboration`). `start` is an ISO date-time. */
+export interface Day extends HalResource {
+  id: string
+  /** Day number within its period, starting at 1. */
+  number: number
+  start: string
+  end: string
+}
+
 /** Embeds `scheduleEntries`, `activityResponsibles` and `progressLabel`; links `category`, `rootContentNode`. */
 export interface Activity extends HalResource {
   id: string
@@ -98,4 +111,27 @@ export interface CampCollaboration extends HalResource {
   role: 'guest' | 'member' | 'manager' | string
   inviteEmail: string | null
   abbreviation: string | null
+}
+
+export interface Checklist extends HalResource {
+  id: string
+  name: string
+}
+
+/** Links `checklist`, `parent` and `checklistNodes` (the content nodes the item is ticked in). */
+export interface ChecklistItem extends HalResource {
+  id: string
+  text: string
+}
+
+/**
+ * A comment on an activity. Links `activity`, `author` (a camp collaboration) and `parent` (set on
+ * replies); `resolvedAt` is set when it was marked as resolved.
+ */
+export interface Comment extends HalResource {
+  id: string
+  textHtml: string
+  authorDisplayName: string | null
+  createTime: string
+  resolvedAt: string | null
 }

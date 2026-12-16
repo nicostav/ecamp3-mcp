@@ -3,6 +3,7 @@ import type { Config } from './config.js'
 import { HalClient } from './client/hal.js'
 import { EcampClient, type ClientOptions } from './client/http.js'
 import { registerActivityTools } from './tools/activities.js'
+import { registerReportTools } from './tools/reports.js'
 import { registerCampTools } from './tools/camps.js'
 import type { ToolContext } from './tools/result.js'
 
@@ -21,5 +22,6 @@ export function createServer(config: Config, clientOptions: ClientOptions = {}):
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION })
   registerCampTools(server, ctx)
   registerActivityTools(server, ctx)
+  registerReportTools(server, ctx)
   return server
 }

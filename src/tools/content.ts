@@ -1,5 +1,5 @@
-import { embeddedMany, linkHref } from '../client/hal.js'
-import type { ContentNode, MaterialItem } from '../client/types.js'
+import { embeddedMany, linkHref, linkHrefs } from '../client/hal.js'
+import type { Checklist, ChecklistItem, ContentNode, MaterialItem } from '../client/types.js'
 import { htmlToMarkdown } from '../render/html.js'
 
 export interface RenderedContent {
@@ -67,13 +67,59 @@ function material(node: ContentNode, listNames: ReadonlyMap<string, string>): st
   return lines.length ? `**Material**\n${lines.join('\n')}` : ''
 }
 
+/** The items ticked in one checklist block, grouped by checklist. */
+export interface ChecklistGroup {
+  name: string
+  items: string[]
+}
+
+/**
+ * Pure: the ticked items per checklist block (by the block's IRI), grouped by checklist name.
+ * `checklists` are the camp's checklists, `items` all their items.
+ */
+export function checklistsByNode(
+  items: readonly ChecklistItem[],
+  checklists: readonly Checklist[],
+): Map<string, ChecklistGroup[]> {
+  const names = new Map(checklists.map((c) => [linkHref(c, 'self') ?? '', c.name]))
+  const byNode = new Map<string, Map<string, string[]>>()
+  for (const item of [...items].sort((a, b) => Number(a.position ?? 0) - Number(b.position ?? 0))) {
+    const name = names.get(linkHref(item, 'checklist') ?? '') ?? ''
+    for (const node of linkHrefs(item, 'checklistNodes')) {
+      const groups = byNode.get(node) ?? new Map<string, string[]>()
+      groups.set(name, [...(groups.get(name) ?? []), item.text.trim()])
+      byNode.set(node, groups)
+    }
+  }
+  return new Map(
+    [...byNode].map(([node, groups]) => [
+      node,
+      [...groups].map(([name, list]) => ({ name, items: list.filter(Boolean) })),
+    ]),
+  )
+}
+
+function checklist(node: ContentNode, groups: readonly ChecklistGroup[]): string {
+  return groups
+    .filter((g) => g.items.length)
+    .map(
+      (g) =>
+        `**${node.instanceName || (g.name ? `Checklist: ${g.name}` : 'Checklist')}**\n${g.items
+          .map((i) => `- ${i}`)
+          .join('\n')}`,
+    )
+    .join('\n\n')
+}
+
 /**
  * Render an activity's content tree (all nodes of one root) as Markdown. Empty nodes are left
- * out. `listNames` maps a material list IRI to its name.
+ * out. `listNames` maps a material list IRI to its name. Without `checklists` (ticked items per
+ * checklist block) checklist blocks are not rendered and listed in `notShown`.
  */
 export function renderContent(
   nodes: readonly ContentNode[],
   listNames: ReadonlyMap<string, string> = new Map(),
+  checklists?: ReadonlyMap<string, readonly ChecklistGroup[]>,
 ): RenderedContent {
   const children = new Map<string, ContentNode[]>()
   let root: ContentNode | undefined
@@ -107,6 +153,12 @@ export function renderContent(
         return titled(node, multiSelect(node.data))
       case 'material_nodes':
         return material(node, listNames)
+      case 'checklist_nodes':
+        if (!checklists) {
+          notShown.add(labelOf(node))
+          return ''
+        }
+        return checklist(node, checklists.get(linkHref(node, 'self') ?? '') ?? [])
       case 'no_datas':
         return ''
       default:

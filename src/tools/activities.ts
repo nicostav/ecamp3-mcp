@@ -7,7 +7,10 @@ import type {
   ActivityResponsible,
   Category,
   CampCollaboration,
+  Comment,
   ContentNode,
+  Day,
+  MaterialItem,
   MaterialList,
   ProgressLabel,
   ScheduleEntry,
@@ -15,6 +18,8 @@ import type {
 } from '../client/types.js'
 import { campLabel, resolveActivity, resolveCamp } from './resolve.js'
 import { loadCamps, roleName, rolesByCamp, type CampInfo } from './camps.js'
+import { loadChecklistGroups } from './checklists.js'
+import { buildComments } from './comments.js'
 import { renderContent } from './content.js'
 import { dataResult, runTool, type ToolContext } from './result.js'
 
@@ -27,10 +32,12 @@ export interface ActivityInfo {
   responsible: string[]
   /** IRI of the root content node; internal. */
   root: string | undefined
+  /** IRI of the activity; internal. */
+  iri: string | undefined
 }
 
-// VERIFY: eCamp returns schedule entry times with an offset; they are shown as written, without
-// converting to another time zone.
+// eCamp stores the wall-clock time of a schedule entry as if it were UTC and its own interface
+// shows it unchanged (`dayjs.utc`); the times are therefore shown as written, never converted.
 const clock = (iso: string): string => iso.slice(0, 16).replace('T', ' ')
 const minutesBetween = (start: string, end: string): number =>
   Math.max(0, Math.round((Date.parse(end) - Date.parse(start)) / 60000))
@@ -69,6 +76,7 @@ export function buildActivities(
           .filter((name): name is string => Boolean(name))
           .sort((a, b) => a.localeCompare(b)),
         root: linkHref(activity, 'rootContentNode'),
+        iri: linkHref(activity, 'self'),
       }
     })
     .sort(
@@ -155,18 +163,30 @@ export function summarizeProgram(
 const daysBetween = (start: string, end: string): number =>
   Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
 
-interface CampData {
+export interface CampData {
   camp: CampInfo
   campIri: string
   categories: Category[]
   activities: ActivityInfo[]
+  /** Display names of the established members (also those without any activity). */
+  members: string[]
+  /** Display name per camp collaboration ID. */
+  names: Map<string, string>
   role: string | undefined
 }
 
 /** Resolve the camp by name, then load its categories, collaborations and activities (3 requests). */
 async function loadCampData(ctx: ToolContext, query: string): Promise<CampData> {
   const me = await ctx.client.currentUserIri()
-  const camp = resolveCamp(query, await loadCamps(ctx, me))
+  return loadCampDataFor(ctx, resolveCamp(query, await loadCamps(ctx, me)), me)
+}
+
+/** Load categories, collaborations and activities of an already resolved camp (3 requests). */
+export async function loadCampDataFor(
+  ctx: ToolContext,
+  camp: CampInfo,
+  me: string,
+): Promise<CampData> {
   const campIri = ctx.hal.iris.toIri(`/camps/${camp.id}`)
   const [activities, categories, collaborations] = await Promise.all([
     ctx.hal.getCollection<Activity>('/activities', { camp: campIri }),
@@ -178,6 +198,16 @@ async function loadCampData(ctx: ToolContext, query: string): Promise<CampData> 
     campIri,
     categories: categories.items,
     activities: buildActivities(activities.items, categories.items, collaborations.items),
+    names: new Map(
+      collaborations.items.flatMap((c) => {
+        const name = embeddedOne<User>(c, 'user')?.displayName
+        return name ? [[c.id, name] as const] : []
+      }),
+    ),
+    members: collaborations.items
+      .filter((c) => c.status === 'established')
+      .map((c) => embeddedOne<User>(c, 'user')?.displayName)
+      .filter((name): name is string => Boolean(name)),
     role: rolesByCamp(collaborations.items, me).get(camp.id),
   }
 }
@@ -191,7 +221,8 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
     {
       title: 'Overview of a camp',
       description:
-        'Summary of one camp: motto, periods with number of days, the categories with number of ' +
+        'Summary of one camp: motto, periods with number of days, number of members, days without ' +
+        'a responsible person, number of material items, the categories with number of ' +
         'activities and scheduled hours, and how many activities have which progress label. ' +
         'The camp is given by its name or title, e.g. "Sola 2025".',
       inputSchema: { camp: campField },
@@ -199,7 +230,17 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
     },
     ({ camp: query }) =>
       runTool(ctx, async () => {
-        const { camp, categories, activities, role } = await loadCampData(ctx, query)
+        const { camp, campIri, categories, activities, members, role } = await loadCampData(
+          ctx,
+          query,
+        )
+        const [days, material] = await Promise.all([
+          ctx.hal.getCollection<Day>('/days', { 'period.camp': campIri }),
+          ctx.hal.getCollection<MaterialItem>('/material_items', { camp: campIri }),
+        ])
+        const withoutResponsible = days.items.filter(
+          (d) => embeddedMany(d, 'dayResponsibles').length === 0,
+        )
         return dataResult('Camp overview.', {
           name: campLabel(camp),
           title: camp.title,
@@ -211,6 +252,9 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
             end: p.end,
             days: daysBetween(p.start, p.end),
           })),
+          members: members.length,
+          daysWithoutResponsible: withoutResponsible.length,
+          materialItems: material.items.length,
           categories: categories.map((c) => `${c.short} ${c.name}`),
           ...summarizeProgram(activities, categories),
         })
@@ -280,7 +324,7 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
     },
     ({ camp: query, activity: title }) =>
       runTool(ctx, async () => {
-        const { campIri, activities } = await loadCampData(ctx, query)
+        const { campIri, activities, names } = await loadCampData(ctx, query)
         const activity = resolveActivity(title, activities)
 
         const nodes = activity.root
@@ -296,12 +340,18 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
             l.name ? [[linkHref(l, 'self') ?? '', l.name] as const] : [],
           ),
         )
-        const content = renderContent(nodes.items, listNames)
+        const checklists = await loadChecklistGroups(ctx, campIri, nodes.items)
+        const content = renderContent(nodes.items, listNames, checklists)
+        const comments = activity.iri
+          ? await ctx.hal.getCollection<Comment>('/comments', { activity: activity.iri })
+          : { items: [] as Comment[] }
+        const thread = buildComments(comments.items, names)
 
         return dataResult('Activity.', {
           ...activityView(activity),
           content: content.markdown || '(no content)',
           ...(content.notShown.length ? { contentNotShown: content.notShown } : {}),
+          ...(thread.length ? { comments: thread } : {}),
         })
       }),
   )

@@ -47,11 +47,11 @@ Use it for questions like "who is in camp Sola 2025?".
 
 Summary of one camp.
 
-|          |                                                                                                                                                                                                                                        |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Input    | `camp` (string): name or title                                                                                                                                                                                                         |
-| Output   | `name`, `title`, `motto`, `yourRole`, `periods` (with `days`), `categories`, `activities` (count), `withoutSchedule` (activities without a time slot), `byCategory` (count and scheduled hours), `progress` (count per progress label) |
-| Requests | 5 (camps, periods, activities, categories, collaborations)                                                                                                                                                                             |
+|          |                                                                                                                                                                                                                                                                                                                      |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string): name or title                                                                                                                                                                                                                                                                                       |
+| Output   | `name`, `title`, `motto`, `yourRole`, `periods` (with `days`), `members` (count), `daysWithoutResponsible` (count), `materialItems` (count), `categories`, `activities` (count), `withoutSchedule` (activities without a time slot), `byCategory` (count and scheduled hours), `progress` (count per progress label) |
+| Requests | 7 (camps, periods, activities, categories, collaborations, days, material items)                                                                                                                                                                                                                                     |
 
 Use it for questions like "how is the programme of Sola 2025 split up?".
 
@@ -63,22 +63,134 @@ The activities (blocks) of one camp, sorted by start time; activities without a 
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Input        | `camp` (string); optional filters `category` (short name like `LS`, or name), `date` (`YYYY-MM-DD`, matches any time slot starting that day), `responsible` (part of a person's name). Filters combine with "and" |
 | Output       | per activity: `title`, `category`, `location`, `progress`, `schedule` (`number`, `start`, `end` as `YYYY-MM-DD HH:mm`), `responsible` (names)                                                                     |
-| Requests     | 5 (camps, periods, activities, categories, collaborations)                                                                                                                                                        |
+| Requests     | 7 (camps, periods, activities, categories, collaborations, days, material items)                                                                                                                                  |
 | Errors       | an unknown `category` returns the camp's categories                                                                                                                                                               |
 | Not included | content of the activities (see `get_activity`)                                                                                                                                                                    |
 
-Times are shown as eCamp returns them, without converting the time zone.
+Times are shown as eCamp returns them: eCamp stores the wall-clock time and its own interface shows it unchanged, so nothing is converted to a time zone.
 
 ### `get_activity`
 
 One activity with its content.
 
-|              |                                                                                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Input        | `camp` (string), `activity` (string): the title, or `Title (YYYY-MM-DD HH:mm)` when several activities share a title                                                                        |
-| Output       | the fields of `list_activities` plus `content` (Markdown) and `contentNotShown` (content types that are not rendered)                                                                       |
-| Requests     | 6 (camps, periods, activities, categories, collaborations, content nodes), plus 1 for material list names when the activity has material                                                    |
-| Content      | texts (headed by their type, e.g. `Notes`), storyboards (time, program, responsible), checked options of selections and material (quantity, unit, article, list). Empty content is left out |
-| Not rendered | checklists and other content types; their names are listed in `contentNotShown`                                                                                                             |
+|              |                                                                                                                                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input        | `camp` (string), `activity` (string): the title, or `Title (YYYY-MM-DD HH:mm)` when several activities share a title                                                                                                 |
+| Output       | the fields of `list_activities` plus `content` (Markdown), `contentNotShown` (content types that are not rendered) and `comments` (threads, oldest first, with author, date, text, `resolved` and `replies`)         |
+| Requests     | 6 (camps, periods, activities, categories, collaborations, content nodes), plus 1 for the comments, 1 for material list names when the activity has material, and 2 for the checklists when it has a checklist block |
+| Content      | texts (headed by their type, e.g. `Notes`), storyboards (time, program, responsible), checked options of selections and material (quantity, unit, article, list). Empty content is left out                          |
+| Not rendered | other content types; their names are listed in `contentNotShown`                                                                                                                                                     |
 
 Title matching is case-insensitive; a title contained in exactly one activity also matches. Unknown or ambiguous titles return an error that lists the activities with their start times.
+
+## Reports
+
+Reports only read data and compute from it. The calculations are pure functions in `src/reports/`.
+
+### `program_stats`
+
+Programme time per category and per day.
+
+|          |                                                                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Input    | `camp` (string, optional: all your camps when left out), `from` and `to` (`YYYY-MM-DD`, optional)                                          |
+| Output   | per camp: `totalHours`, `activities`, `withoutSchedule`, `byCategory` (activities, hours, share in %), `byDay` (hours, hours per category) |
+| Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations)                                                                |
+
+A time slot counts for the day it starts on, in the times eCamp returns. Activities without a time slot are only counted in `withoutSchedule`. `from` and `to` limit the days (inclusive).
+
+### `responsibility_report`
+
+Activities and programme hours per person in one camp.
+
+|          |                                                                                                                                                     |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string), `person` (string, optional: part of a name)                                                                                        |
+| Output   | `people` (activities, hours, hours per category, activity list with start), `withoutActivities` (members), `unassigned` (activities, hours, titles) |
+| Requests | 7 (camps, periods, activities, categories, collaborations, days, material items)                                                                    |
+
+The hours of an activity count in full for each of its responsible people, so the sum over people can exceed the programme hours. People are sorted by hours. `person` limits `people` and `withoutActivities` to matching names.
+
+### `find_incomplete_activities`
+
+Activities that still miss something.
+
+|          |                                                                                                                                                                                               |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string, optional: all your camps when left out), `checks` (optional: `no responsible`, `no time slot`, `no content`; default all), `progress` (optional: a progress label, or `none`) |
+| Output   | per camp: `checked` (number of activities) and `incomplete` (title, category, progress, start, `missing`)                                                                                     |
+| Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations), plus 1 per camp for the content when `no content` is checked                                                     |
+
+An activity has no content when none of its texts, storyboards, selections or material is filled in. Content types that are not rendered (such as checklists) count as content. `progress` is compared case-insensitively.
+
+### `material_summary`
+
+Material of one camp, added up.
+
+|          |                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Input    | `camp` (string), `list` (string, optional: name of a material list, e.g. `Coop`)                                                                       |
+| Output   | `rows` per article and unit: `quantity` (sum), `withoutQuantity` (entries without a quantity), `entries`, `lists`, `activities`; and `entries` (total) |
+| Requests | 7 (camps, periods, activities, categories, collaborations, days, material items) plus 3 (material items, material lists, content nodes)                |
+
+Articles are matched case-insensitively and entries with different units stay separate rows. Entries without an article are skipped. An unknown list name returns the camp's lists. Entries that belong to a list but to no activity (for example a packing list) have an empty `activities`.
+
+### `get_schedule`
+
+The programme of one camp as a timeline.
+
+|          |                                                                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string), `date` (`YYYY-MM-DD`, optional: one day only)                                                                           |
+| Output   | `days`, each with `date` and `slots` in time order: `start`, `end`, `title`, `number`, `category`, `location`, `progress`, `responsible` |
+| Requests | 7 (camps, periods, activities, categories, collaborations, days, material items)                                                         |
+
+One entry per time slot: an activity with several slots appears once per slot, on the day the slot starts. `end` has a date when it is on another day. Activities without a time slot are left out; `list_activities` and `find_incomplete_activities` show them.
+
+### `find_conflicts`
+
+Scheduling problems in a camp.
+
+|          |                                                                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string, optional: all your camps when left out), `checks` (optional: `person double-booked`, `location double-booked`, `outside period`; default all) |
+| Output   | per camp: `conflicts` (total number) and `list` (at most 100): `type`, `who` (person or location), `first` and `second` (title, start, end)                   |
+| Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations)                                                                                   |
+
+Two slots conflict when they overlap and belong to different activities; slots that only touch (one ends when the next starts) do not. Parallel activities of different people in different places are not reported. Persons and locations are compared case-insensitively; empty locations are ignored. A slot is outside the periods when it starts before the first day, or ends after midnight at the end of the last day of every period.
+
+### `get_day_responsibles`
+
+Who is responsible for which day of a camp.
+
+|          |                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string), `date` (`YYYY-MM-DD`, optional), `person` (string, optional: part of a name)           |
+| Output   | `days` (`date`, `day` number, `responsible` names) and `withoutResponsible` (dates of days with nobody) |
+| Requests | 2 (camps, periods) plus 2 (days with their responsibles, collaborations)                                |
+
+These are the day responsibles of eCamp, not the responsible people of activities. `person` keeps only the days of matching people; `withoutResponsible` is then empty. Invited people without an account show as `(invited, no account yet)`.
+
+### `search_activities`
+
+Free-text search over activities, to find programme of this or earlier camps.
+
+|          |                                                                                                                                                       |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `query` (string), `camp` (string, optional: all your camps when left out)                                                                             |
+| Output   | the matches (at most 30): `camp`, `title`, `start`, `category`, `location`, `foundIn` (`title`, `location`, `content`) and a `snippet` of the content |
+| Requests | 2 (camps, periods) plus 4 per camp (activities, categories, collaborations, content)                                                                  |
+
+All words of the query must occur, each as part of a word, case-insensitive; a phrase in quotes stays together. The search covers titles, locations and the rendered content (texts, storyboards, selections, material). Activities whose title matches come first, then those whose location matches. With many camps the request limit of one tool call (200) applies; name a camp then. The full content of a match is available from `get_activity`.
+
+### `get_checklist_coverage`
+
+Which items of the camp checklists are ticked in which activities.
+
+|          |                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string), `checklist` (string, optional: part of a checklist name)                      |
+| Output   | per checklist: `covered` (item with its activities) and `notCovered` (items no activity ticks) |
+| Requests | 2 (camps, periods) plus 6 (activities, categories, collaborations, checklists, items, content) |
+
+Items that only group other items are left out; sub-items are named with their parents.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { renderContent } from '../../src/tools/content.js'
-import type { ContentNode } from '../../src/client/types.js'
+import { checklistsByNode, renderContent } from '../../src/tools/content.js'
+import type { Checklist, ChecklistItem, ContentNode } from '../../src/client/types.js'
 
 let counter = 0
 const selfOf = (n: ContentNode): string => (n._links!.self as { href: string }).href
@@ -124,5 +124,55 @@ describe('renderContent', () => {
 
   it('handles an empty tree', () => {
     expect(renderContent([])).toEqual({ markdown: '', notShown: [] })
+  })
+
+  describe('checklists', () => {
+    const list = {
+      id: 'l1',
+      name: 'Ausbildungsziele',
+      _links: { self: { href: '/api/checklists/l1' } },
+    } as Checklist
+    const item = (id: string, text: string, position: number, ...nodes: string[]): ChecklistItem =>
+      ({
+        id,
+        text,
+        position,
+        _links: {
+          checklist: { href: '/api/checklists/l1' },
+          checklistNodes: nodes.map((href) => ({ href })),
+        },
+      }) as unknown as ChecklistItem
+
+    it('groups the ticked items per block in item order', () => {
+      const map = checklistsByNode(
+        [
+          item('i2', 'Second', 2, '/n/1'),
+          item('i1', 'First', 1, '/n/1', '/n/2'),
+          item('i3', 'x', 3),
+        ],
+        [list],
+      )
+      expect(map.get('/n/1')).toEqual([{ name: 'Ausbildungsziele', items: ['First', 'Second'] }])
+      expect(map.get('/n/2')).toEqual([{ name: 'Ausbildungsziele', items: ['First'] }])
+    })
+
+    it('renders a checklist block with its items when the items are given', () => {
+      const root = columnRoot()
+      const block = node('checklist_nodes', 'Checklist', root)
+      const groups = new Map([[selfOf(block), [{ name: 'Ausbildungsziele', items: ['A', 'B'] }]]])
+      const result = renderContent([root, block], undefined, groups)
+      expect(result.markdown).toBe('**Checklist: Ausbildungsziele**\n- A\n- B')
+      expect(result.notShown).toEqual([])
+    })
+
+    it('leaves out a checklist block without ticked items', () => {
+      const root = columnRoot()
+      const result = renderContent(
+        [root, node('checklist_nodes', 'Checklist', root)],
+        undefined,
+        new Map(),
+      )
+      expect(result).toEqual({ markdown: '', notShown: [] })
+    })
   })
 })

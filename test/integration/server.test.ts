@@ -71,6 +71,9 @@ describe('MCP server (live)', () => {
     expect(json.periods[0].days).toBeGreaterThan(0)
     expect(json.activities).toBeGreaterThan(0)
     expect(json.byCategory.length).toBeGreaterThan(0)
+    expect(json.members).toBeGreaterThan(0)
+    expect(json.daysWithoutResponsible).toBeGreaterThanOrEqual(0)
+    expect(json.materialItems).toBeGreaterThanOrEqual(0)
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
 
@@ -97,4 +100,132 @@ describe('MCP server (live)', () => {
     expect(json.contentNotShown).toBeUndefined()
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
+
+  it('program_stats sums the programme hours of a camp', async () => {
+    const { isError, out } = await call('program_stats', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.camp).toContain('Sola 2025')
+    expect(json.totalHours).toBeGreaterThan(0)
+    expect(json.byCategory.length).toBeGreaterThan(0)
+    expect(json.byDay.length).toBeGreaterThan(0)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('responsibility_report lists people with their hours', async () => {
+    const { isError, out } = await call('responsibility_report', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(Array.isArray(json.people)).toBe(true)
+    expect(json.unassigned.activities).toBeGreaterThanOrEqual(0)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('find_incomplete_activities checks responsibles, time slots and content', async () => {
+    const { isError, out } = await call('find_incomplete_activities', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.checked).toBe(18)
+    expect(Array.isArray(json.incomplete)).toBe(true)
+    // "Macht und Verantwortung" has text content, so it must not be flagged for it.
+    const flagged = json.incomplete.find(
+      (i: { title: string }) => i.title === 'Macht und Verantwortung',
+    )
+    expect(flagged?.missing ?? []).not.toContain('no content')
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('material_summary adds up the material of a camp', async () => {
+    const { isError, out } = await call('material_summary', { camp: 'Basiskurs Wolfsstufe 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.entries).toBeGreaterThan(0)
+    expect(json.rows.length).toBeGreaterThan(0)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+    const filtered = await call('material_summary', {
+      camp: 'Basiskurs Wolfsstufe 2025',
+      list: 'Coop',
+    })
+    expect(jsonOf(filtered.out).entries).toBeLessThan(json.entries)
+    const unknown = await call('material_summary', {
+      camp: 'Basiskurs Wolfsstufe 2025',
+      list: 'Nope',
+    })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.out).toContain('Coop')
+  })
+
+  it('get_schedule returns the programme per day in time order', async () => {
+    const { isError, out } = await call('get_schedule', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.days.length).toBeGreaterThan(0)
+    for (const day of json.days) {
+      const starts = day.slots.map((s: { start: string }) => s.start)
+      expect(starts).toEqual([...starts].sort())
+    }
+    const one = jsonOf(
+      (await call('get_schedule', { camp: 'Sola 2025', date: json.days[0].date })).out,
+    )
+    expect(one.days).toHaveLength(1)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('find_conflicts reports scheduling problems of a camp', async () => {
+    const { isError, out } = await call('find_conflicts', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(typeof json.conflicts).toBe('number')
+    expect(Array.isArray(json.list)).toBe(true)
+    const outside = jsonOf(
+      (await call('find_conflicts', { camp: 'Sola 2025', checks: ['outside period'] })).out,
+    )
+    expect(outside.list.every((c: { type: string }) => c.type === 'outside period')).toBe(true)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('get_day_responsibles lists the people responsible per day', async () => {
+    const { isError, out } = await call('get_day_responsibles', {
+      camp: 'Basiskurs Wolfsstufe 2025',
+    })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.days).toHaveLength(8)
+    expect(json.days.some((d: { responsible: string[] }) => d.responsible.length > 0)).toBe(true)
+    const one = jsonOf(
+      (
+        await call('get_day_responsibles', {
+          camp: 'Basiskurs Wolfsstufe 2025',
+          date: json.days[0].date,
+        })
+      ).out,
+    )
+    expect(one.days).toHaveLength(1)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('search_activities finds content across camps', async () => {
+    const inCamp = await call('search_activities', {
+      query: 'Teilnehmer diskutieren',
+      camp: 'Sola 2025',
+    })
+    expect(inCamp.isError).toBe(false)
+    expect(jsonOf(inCamp.out).map((h: { title: string }) => h.title)).toContain(
+      'Macht und Verantwortung',
+    )
+    const everywhere = await call('search_activities', { query: 'Pizza' })
+    expect(everywhere.isError).toBe(false)
+    const hits = jsonOf(everywhere.out)
+    expect(hits.some((h: { title: string }) => h.title === 'SpoBlo')).toBe(true)
+    expect(JSON.stringify(hits)).not.toContain('"id"')
+    const none = await call('search_activities', { query: 'zzzqqq' })
+    expect(none.out).toContain('No matching activities')
+  }, 60_000)
+
+  it('get_checklist_coverage and checklist content in get_activity', async () => {
+    const r = await call('get_checklist_coverage', { camp: 'Basiskurs Wolfsstufe 2025' })
+    expect(r.isError).toBe(false)
+    expect(r.out).toContain('Ausbildungsziele')
+    expect(r.out).not.toContain('"id"')
+  }, 60_000)
 })

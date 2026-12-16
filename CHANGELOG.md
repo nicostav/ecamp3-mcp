@@ -12,4 +12,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Camps are given by name (short title, title or `Name (date)`); ambiguous names list the candidates. No tool input or output contains IDs.
 - `docs/tools.md` documents every tool.
 - Failed tool calls return a short plain message (no status codes, paths or setting names); technical details go to stderr only.
+- Report tool `program_stats`: programme hours per category and day, for one camp or all your camps.
+- Report tool `responsibility_report`: activities and hours per person, members without activities and unassigned activities.
+- Report tool `find_incomplete_activities`: activities without responsible, time slot or content, optionally by progress label.
+- Report tool `material_summary`: material of a camp added up per article and unit, with lists and activities; optional filter by material list.
+- Report tool `get_schedule`: the programme of a camp as a timeline per day, optionally for one day.
+- Report tool `find_conflicts`: people or locations booked twice at the same time and time slots outside the camp periods.
+- Read tool `get_day_responsibles`: who is responsible for each day of a camp, and which days have nobody.
+- `get_camp_overview` also shows the number of members, days without a responsible person and material items.
+- Read tool `get_checklist_coverage`: which checklist items are covered by which activities.
+- `get_activity` shows checklist items and the comments (with replies) of the activity.
+- Read tool `search_activities`: free-text search over titles, locations and content, in one camp or all your camps.
 - Read tools `get_camp_overview`, `list_activities` (filters: category, date, responsible) and `get_activity` (details and content as Markdown).
