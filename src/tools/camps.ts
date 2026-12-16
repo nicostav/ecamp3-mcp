@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { embeddedOne, iriId, linkHref } from '../client/hal.js'
-import type { Camp, CampCollaboration, Period, Profile, User } from '../client/types.js'
+import type { Camp, CampCollaboration, Category, Period, Profile, User } from '../client/types.js'
 import { campLabel, resolveCamp } from './resolve.js'
 import { dataResult, runTool, type ToolContext } from './result.js'
 
@@ -143,6 +143,35 @@ export function registerCampTools(server: McpServer, ctx: ToolContext): void {
         return dataResult(
           `${camps.length} camp(s).`,
           camps.map((c) => campView(c, roles.get(c.id) ?? null)),
+        )
+      }),
+  )
+
+  server.registerTool(
+    'list_camp_templates',
+    {
+      title: 'List camp templates',
+      description:
+        'List the templates a new camp can start from, each with the categories it sets. ' +
+        'Use it to tell the user which templates exist.',
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    () =>
+      runTool(ctx, async () => {
+        const prototypes = await ctx.hal.getCollection<Camp>('/camps', { isPrototype: true })
+        if (prototypes.items.length === 0) return dataResult('There are no templates.', [])
+        const categories = await ctx.hal.getCollection<Category>('/categories', {
+          camp: prototypes.items.map((c) => ctx.hal.iris.toIri(`/camps/${c.id}`)),
+        })
+        return dataResult(
+          `${prototypes.items.length} template(s).`,
+          prototypes.items.map((t) => ({
+            name: t.title,
+            ...(t.motto ? { motto: t.motto } : {}),
+            categories: categories.items
+              .filter((c) => iriId(linkHref(c, 'camp') ?? '') === t.id)
+              .map((c) => `${c.short} ${c.name}`),
+          })),
         )
       }),
   )

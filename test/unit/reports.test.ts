@@ -16,17 +16,20 @@ const act = (
   category: [string, string] | null,
   slots: [string, string][],
 ): ActivityInfo => ({
+  id: 'a',
   title,
   location: '',
   category: category ? { short: category[0], name: category[1] } : null,
   progress: null,
   schedule: slots.map(([start, end]) => ({
+    id: 's',
     number: '1.1',
     start,
     end,
     minutes: (Date.parse(end) - Date.parse(start)) / 60000,
   })),
   responsible: [],
+  responsibleEntries: [],
   root: undefined,
   iri: undefined,
 })

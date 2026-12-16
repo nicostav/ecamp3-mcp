@@ -9,6 +9,16 @@ export interface Camp extends HalResource {
   shortTitle: string | null
   motto: string | null
   isPrototype: boolean
+  addressName?: string | null
+  addressStreet?: string | null
+  addressZipcode?: string | null
+  addressCity?: string | null
+  organizer?: string | null
+  kind?: string | null
+  coachName?: string | null
+  courseNumber?: string | null
+  courseKind?: string | null
+  trainingAdvisorName?: string | null
 }
 
 export interface Period extends HalResource {
@@ -92,6 +102,7 @@ export interface MaterialItem extends HalResource {
 export interface MaterialList extends HalResource {
   id: string
   name: string | null
+  itemCount?: number
 }
 
 export interface User extends HalResource {

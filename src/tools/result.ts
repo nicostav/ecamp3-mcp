@@ -74,6 +74,11 @@ export function errorResult(error: unknown): CallToolResult {
   return { isError: true, content: [{ type: 'text', text: userMessage(error) }] }
 }
 
+/** The input is not usable: a short plain message so the model can correct it. */
+export function inputError(message: string): CallToolResult {
+  return { isError: true, content: [{ type: 'text', text: message }] }
+}
+
 /** Run a tool body: fresh request budget, errors turned into error results. */
 export async function runTool(
   ctx: ToolContext,

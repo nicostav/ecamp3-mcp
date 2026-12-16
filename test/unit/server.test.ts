@@ -184,28 +184,61 @@ describe('member e-mail addresses', () => {
 })
 
 describe('MCP server', () => {
-  it('lists its tools as read-only with usage descriptions', async () => {
+  it('tells the model not to talk about tools', async () => {
+    const { client, ready } = connect({})
+    open = client
+    await ready
+    expect(client.getInstructions()).toContain('never about tools')
+  })
+
+  it('lists its read tools as read-only, and the write tools separately', async () => {
     const { client, ready } = connect({})
     open = client
     await ready
     const { tools } = await client.listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual([
+    const reading = tools.filter((t) => t.annotations?.readOnlyHint)
+    expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name)).toEqual([
+      'create_camp',
+      'update_camp',
+      'add_period',
+      'update_period',
+      'add_category',
+      'update_category',
+      'add_activity_state',
+      'update_activity_state',
+      'invite_member',
+      'update_member_role',
+      'create_activity',
+      'update_activity',
+      'schedule_activity',
+      'assign_responsible',
+      'remove_responsible',
+      'add_text_section',
+      'update_text_section',
+      'update_storyboard',
+      'add_material_item',
+      'add_material_list',
+      'update_material_list',
+    ])
+    expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',
       'find_incomplete_activities',
       'get_activity',
       'get_camp_members',
       'get_camp_overview',
       'get_checklist_coverage',
+      'get_current_user',
       'get_day_responsibles',
+      'get_material_lists',
       'get_schedule',
       'list_activities',
+      'list_camp_templates',
       'list_camps',
       'material_summary',
       'program_stats',
       'responsibility_report',
       'search_activities',
     ])
-    for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true)
     expect(JSON.stringify(tools)).not.toMatch(/\bID\b|campId/i)
   })
 

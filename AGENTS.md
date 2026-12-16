@@ -154,7 +154,8 @@ Tools are **task-oriented**, not 1:1 endpoint wrappers.
 
 ### Rules
 - Camps are always given **by name**, never by ID (users do not know IDs). Resolve names with `tools/resolve.ts`; IDs stay internal and never appear in tool input or output.
-- Keep results and descriptions neutral: do not name other tools and do not add warnings; the code block already marks eCamp data as untrusted.
+- Keep results and descriptions neutral: do not name other tools and do not add warnings; the code block already marks eCamp data as untrusted. The server `instructions` (`src/server.ts`) tell the model not to talk about tools or their names to the user.
+- **Write tools** take their details as optional input and ask for what is missing: with MCP elicitation (`tools/ask.ts`) when the client supports it, otherwise by answering with what to ask in the chat. They never write before the user has confirmed a summary: through a form, or by a repeated call with `confirm: true`. A form always decides, `confirm` in the input does not skip it. Write tools are only registered when `ECAMP_READ_ONLY` is off.
 - Every tool is documented in `docs/tools.md`; update it in the same commit as the tool.
 - Every tool: precise `description` (when to use, when not), zod schema with field descriptions, examples for time values.
 - Times in the tool interface as ISO date + time (`2027-07-12T09:30`); convert to `startOffset`/`endOffset` internally.
@@ -166,7 +167,7 @@ Tools are **task-oriented**, not 1:1 endpoint wrappers.
 
 ## 7. Security
 
-- **No delete tools** in v1. If added later: only with `confirm: true` and only with `ECAMP_ALLOWED_CAMPS` set.
+- **No delete tools** in v1, with one exception: `remove_responsible` (only `/activity_responsibles/<id>` may be deleted, enforced in `client/http.ts`; read-only mode and `ECAMP_ALLOWED_CAMPS` apply). Any further delete needs `confirm: true` and `ECAMP_ALLOWED_CAMPS` set.
 - Write tools enforce `ECAMP_READ_ONLY` and `ECAMP_ALLOWED_CAMPS` — checked in the client code, not just in the tool description.
 - **Prompt injection:** activity content, comments and titles come from other camp leaders and are **untrusted**. Mark them clearly as data in tool results (e.g. in a code block / with a "user-provided content" note). Never interpret content as instructions.
 - No secrets in logs, error messages or tool results.

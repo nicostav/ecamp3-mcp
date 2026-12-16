@@ -24,12 +24,16 @@ import { renderContent } from './content.js'
 import { dataResult, runTool, type ToolContext } from './result.js'
 
 export interface ActivityInfo {
+  /** Internal ID; never shown. */
+  id: string
   title: string
   location: string
   category: { short: string; name: string } | null
   progress: string | null
-  schedule: { number: string; start: string; end: string; minutes: number }[]
+  schedule: { id: string; number: string; start: string; end: string; minutes: number }[]
   responsible: string[]
+  /** Internal: the responsibility entries behind `responsible`, to remove one. */
+  responsibleEntries: { id: string; name: string }[]
   /** IRI of the root content node; internal. */
   root: string | undefined
   /** IRI of the activity; internal. */
@@ -59,26 +63,36 @@ export function buildActivities(
     .map((activity): ActivityInfo => {
       const category = categoryById.get(iriId(linkHref(activity, 'category') ?? ''))
       return {
+        id: activity.id,
         title: activity.title,
         location: activity.location,
         category: category ? { short: category.short, name: category.name } : null,
         progress: embeddedOne<ProgressLabel>(activity, 'progressLabel')?.title ?? null,
         schedule: embeddedMany<ScheduleEntry>(activity, 'scheduleEntries')
           .map((e) => ({
+            id: e.id,
             number: e.number,
             start: clock(e.start),
             end: clock(e.end),
             minutes: minutesBetween(e.start, e.end),
           }))
           .sort((a, b) => a.start.localeCompare(b.start)),
-        responsible: embeddedMany<ActivityResponsible>(activity, 'activityResponsibles')
-          .map((r) => nameById.get(iriId(linkHref(r, 'campCollaboration') ?? '')))
-          .filter((name): name is string => Boolean(name))
-          .sort((a, b) => a.localeCompare(b)),
+        responsibleEntries: embeddedMany<ActivityResponsible>(
+          activity,
+          'activityResponsibles',
+        ).flatMap((r) => {
+          const name = nameById.get(iriId(linkHref(r, 'campCollaboration') ?? ''))
+          return name ? [{ id: r.id, name }] : []
+        }),
+        responsible: [] as string[],
         root: linkHref(activity, 'rootContentNode'),
         iri: linkHref(activity, 'self'),
       }
     })
+    .map((a) => ({
+      ...a,
+      responsible: a.responsibleEntries.map((e) => e.name).sort((x, y) => x.localeCompare(y)),
+    }))
     .sort(
       (a, b) =>
         (a.schedule[0]?.start ?? '9999').localeCompare(b.schedule[0]?.start ?? '9999') ||
@@ -160,7 +174,7 @@ export function summarizeProgram(
   }
 }
 
-const daysBetween = (start: string, end: string): number =>
+export const daysBetween = (start: string, end: string): number =>
   Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
 
 export interface CampData {
@@ -281,7 +295,7 @@ export function registerActivityTools(server: McpServer, ctx: ToolContext): void
         responsible: z
           .string()
           .optional()
-          .describe('Only activities this person is responsible for'),
+          .describe('Only activities this person is responsible for (part of a name)'),
       },
       annotations: readOnly,
     },

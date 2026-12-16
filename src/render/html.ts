@@ -41,3 +41,77 @@ export function htmlToMarkdown(html: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
+
+const escapeHtml = (text: string): string =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+
+/** Only these link targets are kept; anything else (e.g. `javascript:`) stays plain text. */
+const SAFE_URL = /^(https?:\/\/|mailto:)[^\s<>"]+$/i
+
+/** Inline Markdown to HTML. Everything is escaped first, so the input can never add markup. */
+function inline(text: string): string {
+  return escapeHtml(text)
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (whole, label: string, url: string) =>
+      SAFE_URL.test(url.replace(/&amp;/g, '&')) ? `<a href="${url}">${label}</a>` : whole,
+    )
+    .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*\w])\*(?=[^\s*])([^*]*?[^\s*])\*(?![*\w])/g, '$1<em>$2</em>')
+}
+
+const BULLET = /^\s{0,3}[-*+]\s+(.*)$/
+const NUMBERED = /^\s{0,3}\d+[.)]\s+(.*)$/
+const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/
+
+/**
+ * Convert the Markdown a model writes into the simple HTML eCamp accepts: paragraphs (a single
+ * line break becomes `<br>`), `**bold**`, `*italic*`, bullet and numbered lists, headings and
+ * http(s)/mailto links. Everything else is kept as escaped text, so no markup can be injected.
+ * Nested lists are not supported; indented items become items of the same list.
+ */
+export function markdownToHtml(markdown: string): string {
+  const out: string[] = []
+  let paragraph: string[] = []
+  let list: { tag: 'ul' | 'ol'; items: string[] } | undefined
+
+  const flushParagraph = (): void => {
+    if (paragraph.length) out.push(`<p>${paragraph.map(inline).join('<br>')}</p>`)
+    paragraph = []
+  }
+  const flushList = (): void => {
+    if (list)
+      out.push(`<${list.tag}>${list.items.map((i) => `<li>${i}</li>`).join('')}</${list.tag}>`)
+    list = undefined
+  }
+
+  for (const raw of markdown.replace(/\r/g, '').split('\n')) {
+    const line = raw.trimEnd()
+    const heading = HEADING.exec(line)
+    const bullet = BULLET.exec(line)
+    const numbered = NUMBERED.exec(line)
+    if (!line.trim()) {
+      flushParagraph()
+      flushList()
+    } else if (heading) {
+      flushParagraph()
+      flushList()
+      const level = (heading[1] ?? '#').length
+      out.push(`<h${level}>${inline(heading[2] ?? '')}</h${level}>`)
+    } else if (bullet || numbered) {
+      flushParagraph()
+      const tag = bullet ? 'ul' : 'ol'
+      if (list?.tag !== tag) {
+        flushList()
+        list = { tag, items: [] }
+      }
+      list.items.push(inline((bullet ?? numbered)?.[1] ?? ''))
+    } else if (list) {
+      // A line after a list item continues that item.
+      list.items[list.items.length - 1] += ` ${inline(line.trim())}`
+    } else {
+      paragraph.push(line.trim())
+    }
+  }
+  flushParagraph()
+  flushList()
+  return out.join('')
+}
