@@ -158,3 +158,15 @@ Scheduling problems in a camp.
 | Requests | 2 (camps, periods) plus 3 per camp (activities, categories, collaborations)                                                                                   |
 
 Two slots conflict when they overlap and belong to different activities; slots that only touch (one ends when the next starts) do not. Parallel activities of different people in different places are not reported. Persons and locations are compared case-insensitively; empty locations are ignored. A slot is outside the periods when it starts before the first day, or ends after midnight at the end of the last day of every period.
+
+### `get_day_responsibles`
+
+Who is responsible for which day of a camp.
+
+|          |                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string), `date` (`YYYY-MM-DD`, optional), `person` (string, optional: part of a name)           |
+| Output   | `days` (`date`, `day` number, `responsible` names) and `withoutResponsible` (dates of days with nobody) |
+| Requests | 2 (camps, periods) plus 2 (days with their responsibles, collaborations)                                |
+
+These are the day responsibles of eCamp, not the responsible people of activities. `person` keeps only the days of matching people; `withoutResponsible` is then empty. Invited people without an account show as `(invited, no account yet)`.

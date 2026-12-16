@@ -195,6 +195,7 @@ describe('MCP server', () => {
       'get_activity',
       'get_camp_members',
       'get_camp_overview',
+      'get_day_responsibles',
       'get_schedule',
       'list_activities',
       'list_camps',

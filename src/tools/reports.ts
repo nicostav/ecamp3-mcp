@@ -3,12 +3,21 @@ import { z } from 'zod'
 import { CONFLICT_CHECKS, findConflicts } from '../reports/conflicts.js'
 import { CHECKS, findIncomplete } from '../reports/incomplete.js'
 import { materialSummary } from '../reports/material.js'
+import { dayResponsibles } from '../reports/days.js'
 import { dailySchedule } from '../reports/schedule.js'
 import { programStats } from '../reports/program.js'
 import { responsibilityReport } from '../reports/responsibility.js'
 import { linkHref } from '../client/hal.js'
 import { LookupError } from '../client/errors.js'
-import type { ContentNode, MaterialItem, MaterialList } from '../client/types.js'
+import { embeddedOne } from '../client/hal.js'
+import type {
+  CampCollaboration,
+  ContentNode,
+  Day,
+  MaterialItem,
+  MaterialList,
+  User,
+} from '../client/types.js'
 import { loadCampDataFor } from './activities.js'
 import { renderContent } from './content.js'
 import { loadCamps } from './camps.js'
@@ -298,6 +307,41 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
           `${total} conflicts in ${reports.length} camp${reports.length === 1 ? '' : 's'}.`,
           reports.length === 1 ? reports[0] : reports,
         )
+      }),
+  )
+
+  server.registerTool(
+    'get_day_responsibles',
+    {
+      title: 'Responsible people per day',
+      description:
+        'Who is responsible for which day of a camp (day responsibles, not activities), with ' +
+        'the days that have nobody responsible. Optional "date" (YYYY-MM-DD) shows one day, ' +
+        'optional "person" (part of a name) shows only the days of that person.',
+      inputSchema: {
+        camp: z.string().min(1).describe('Name or title of the camp, e.g. "Sola 2025"'),
+        date: date.optional().describe('Only this day, e.g. "2027-07-12"'),
+        person: z.string().min(1).optional().describe('Part of a name, e.g. "Anna"'),
+      },
+      annotations: readOnly,
+    },
+    ({ camp: query, date: day, person }) =>
+      runTool(ctx, async () => {
+        const me = await ctx.client.currentUserIri()
+        const camp = resolveCamp(query, await loadCamps(ctx, me))
+        const campIri = ctx.hal.iris.toIri(`/camps/${camp.id}`)
+        const [days, collaborations] = await Promise.all([
+          ctx.hal.getCollection<Day>('/days', { 'period.camp': campIri }),
+          ctx.hal.getCollection<CampCollaboration>('/camp_collaborations', { camp: campIri }),
+        ])
+        const names = new Map(
+          collaborations.items.map((c) => [
+            c.id,
+            embeddedOne<User>(c, 'user')?.displayName ?? '(invited, no account yet)',
+          ]),
+        )
+        const result = dayResponsibles(days.items, names, { date: day, person })
+        return dataResult(`${result.days.length} days.`, { camp: campLabel(camp), ...result })
       }),
   )
 }

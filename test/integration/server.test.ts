@@ -180,4 +180,24 @@ describe('MCP server (live)', () => {
     expect(outside.list.every((c: { type: string }) => c.type === 'outside period')).toBe(true)
     expect(JSON.stringify(json)).not.toContain('"id"')
   })
+
+  it('get_day_responsibles lists the people responsible per day', async () => {
+    const { isError, out } = await call('get_day_responsibles', {
+      camp: 'Basiskurs Wolfsstufe 2025',
+    })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.days).toHaveLength(8)
+    expect(json.days.some((d: { responsible: string[] }) => d.responsible.length > 0)).toBe(true)
+    const one = jsonOf(
+      (
+        await call('get_day_responsibles', {
+          camp: 'Basiskurs Wolfsstufe 2025',
+          date: json.days[0].date,
+        })
+      ).out,
+    )
+    expect(one.days).toHaveLength(1)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
 })

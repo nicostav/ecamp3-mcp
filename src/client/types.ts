@@ -49,6 +49,19 @@ export interface ActivityResponsible extends HalResource {
   id: string
 }
 
+export interface DayResponsible extends HalResource {
+  id: string
+}
+
+/** Embeds `dayResponsibles` (each links `campCollaboration`). `start` is an ISO date-time. */
+export interface Day extends HalResource {
+  id: string
+  /** Day number within its period, starting at 1. */
+  number: number
+  start: string
+  end: string
+}
+
 /** Embeds `scheduleEntries`, `activityResponsibles` and `progressLabel`; links `category`, `rootContentNode`. */
 export interface Activity extends HalResource {
   id: string

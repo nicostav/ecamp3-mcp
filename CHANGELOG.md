@@ -18,4 +18,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Report tool `material_summary`: material of a camp added up per article and unit, with lists and activities; optional filter by material list.
 - Report tool `get_schedule`: the programme of a camp as a timeline per day, optionally for one day.
 - Report tool `find_conflicts`: people or locations booked twice at the same time and time slots outside the camp periods.
+- Read tool `get_day_responsibles`: who is responsible for each day of a camp, and which days have nobody.
 - Read tools `get_camp_overview`, `list_activities` (filters: category, date, responsible) and `get_activity` (details and content as Markdown).

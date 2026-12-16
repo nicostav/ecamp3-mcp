@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { findIncomplete } from '../../src/reports/incomplete.js'
 import { findConflicts } from '../../src/reports/conflicts.js'
+import { dayResponsibles } from '../../src/reports/days.js'
 import { materialSummary } from '../../src/reports/material.js'
 import { dailySchedule } from '../../src/reports/schedule.js'
-import type { MaterialItem } from '../../src/client/types.js'
+import type { Day, MaterialItem } from '../../src/client/types.js'
 import { programStats } from '../../src/reports/program.js'
 import { responsibilityReport } from '../../src/reports/responsibility.js'
 import type { ActivityInfo } from '../../src/tools/activities.js'
@@ -368,5 +369,48 @@ describe('findConflicts', () => {
   it('limits the checks', () => {
     const list = [slot('Early', '2027-07-11 22:00', '2027-07-11 23:00', '')]
     expect(findConflicts(list, periods, ['person double-booked'])).toEqual([])
+  })
+})
+
+describe('dayResponsibles', () => {
+  const day = (id: string, date: string, number: number, ...collabs: string[]): Day =>
+    ({
+      id,
+      number,
+      start: `${date}T00:00:00+00:00`,
+      end: `${date}T00:00:00+00:00`,
+      _embedded: {
+        dayResponsibles: collabs.map((c) => ({
+          id: `${id}-${c}`,
+          _links: { campCollaboration: { href: `/api/camp_collaborations/${c}` } },
+        })),
+      },
+    }) as unknown as Day
+  const names = new Map([
+    ['c1', 'Anna'],
+    ['c2', 'Ben'],
+  ])
+  const days = [
+    day('d2', '2027-07-13', 2, 'c2', 'c1'),
+    day('d1', '2027-07-12', 1, 'c1'),
+    day('d3', '2027-07-14', 3),
+  ]
+
+  it('lists the responsible people per day in date order', () => {
+    expect(dayResponsibles(days, names)).toEqual({
+      days: [
+        { date: '2027-07-12', day: 1, responsible: ['Anna'] },
+        { date: '2027-07-13', day: 2, responsible: ['Anna', 'Ben'] },
+        { date: '2027-07-14', day: 3, responsible: [] },
+      ],
+      withoutResponsible: ['2027-07-14'],
+    })
+  })
+
+  it('filters by date or person', () => {
+    expect(dayResponsibles(days, names, { date: '2027-07-13' }).days).toHaveLength(1)
+    const ben = dayResponsibles(days, names, { person: 'BEN' })
+    expect(ben.days.map((d) => d.date)).toEqual(['2027-07-13'])
+    expect(ben.withoutResponsible).toEqual([])
   })
 })
