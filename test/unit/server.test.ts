@@ -212,6 +212,7 @@ describe('MCP server', () => {
       'update_activity',
       'schedule_activity',
       'assign_responsible',
+      'remove_responsible',
     ])
     expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',

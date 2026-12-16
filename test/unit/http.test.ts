@@ -277,6 +277,23 @@ describe('write guards', () => {
     expect(server.calls).toHaveLength(0)
   })
 
+  it('allows DELETE only for activity responsibles, with the usual guards', async () => {
+    const { server, client } = setup({ ECAMP_ALLOWED_CAMPS: 'abc' })
+    await expect(
+      client.request('DELETE', '/activity_responsibles/1', { camp: 'zzz' }),
+    ).rejects.toBeInstanceOf(WriteBlockedError)
+    await expect(client.request('DELETE', '/activities/1', { camp: 'abc' })).rejects.toThrow(
+      /Deleting/,
+    )
+    expect(server.calls).toHaveLength(0)
+    await client.request('DELETE', '/activity_responsibles/1', { camp: 'abc' })
+    expect(server.calls.at(-1)).toMatchObject({ method: 'DELETE' })
+    const readOnly = setup({ ECAMP_READ_ONLY: 'true' })
+    await expect(
+      readOnly.client.request('DELETE', '/activity_responsibles/1'),
+    ).rejects.toBeInstanceOf(WriteBlockedError)
+  })
+
   it('requires a camp that is in ECAMP_ALLOWED_CAMPS for writes', async () => {
     const { server, client } = setup({ ECAMP_ALLOWED_CAMPS: 'abc,def' })
 

@@ -33,6 +33,9 @@ export interface ClientOptions {
 
 const DEFAULT_MAX_REQUESTS = 200
 const DEFAULT_TIMEOUT_MS = 30_000
+/** The only resources that may be deleted: removing a responsible person from an activity. */
+const DELETABLE = /^\/activity_responsibles\/[^/?#]+$/
+
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
 interface RawResponse {
@@ -88,6 +91,10 @@ export class EcampClient {
     return this.request<T>('GET', path, options)
   }
 
+  delete<T = unknown>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
+    return this.request<T>('DELETE', path, options)
+  }
+
   post<T = unknown>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {
     return this.request<T>('POST', path, options)
   }
@@ -102,7 +109,7 @@ export class EcampClient {
     options: RequestOptions = {},
   ): Promise<ApiResponse<T>> {
     method = method.toUpperCase()
-    this.guardWrite(method, options.camp)
+    this.guardWrite(method, path, options.camp)
     await this.ensureSession()
 
     const generation = this.generation
@@ -120,9 +127,9 @@ export class EcampClient {
 
   // --- guards -------------------------------------------------------------------------------
 
-  private guardWrite(method: string, camp: string | undefined): void {
+  private guardWrite(method: string, path: string, camp: string | undefined): void {
     if (!WRITE_METHODS.has(method)) return
-    if (method === 'DELETE') {
+    if (method === 'DELETE' && !DELETABLE.test(path.split('?')[0] ?? '')) {
       throw new WriteBlockedError('Deleting is not supported by this server.')
     }
     if (this.config.readOnly) {

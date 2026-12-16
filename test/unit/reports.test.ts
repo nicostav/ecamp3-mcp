@@ -29,6 +29,7 @@ const act = (
     minutes: (Date.parse(end) - Date.parse(start)) / 60000,
   })),
   responsible: [],
+  responsibleEntries: [],
   root: undefined,
   iri: undefined,
 })

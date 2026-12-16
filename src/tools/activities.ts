@@ -32,6 +32,8 @@ export interface ActivityInfo {
   progress: string | null
   schedule: { id: string; number: string; start: string; end: string; minutes: number }[]
   responsible: string[]
+  /** Internal: the responsibility entries behind `responsible`, to remove one. */
+  responsibleEntries: { id: string; name: string }[]
   /** IRI of the root content node; internal. */
   root: string | undefined
   /** IRI of the activity; internal. */
@@ -75,14 +77,22 @@ export function buildActivities(
             minutes: minutesBetween(e.start, e.end),
           }))
           .sort((a, b) => a.start.localeCompare(b.start)),
-        responsible: embeddedMany<ActivityResponsible>(activity, 'activityResponsibles')
-          .map((r) => nameById.get(iriId(linkHref(r, 'campCollaboration') ?? '')))
-          .filter((name): name is string => Boolean(name))
-          .sort((a, b) => a.localeCompare(b)),
+        responsibleEntries: embeddedMany<ActivityResponsible>(
+          activity,
+          'activityResponsibles',
+        ).flatMap((r) => {
+          const name = nameById.get(iriId(linkHref(r, 'campCollaboration') ?? ''))
+          return name ? [{ id: r.id, name }] : []
+        }),
+        responsible: [] as string[],
         root: linkHref(activity, 'rootContentNode'),
         iri: linkHref(activity, 'self'),
       }
     })
+    .map((a) => ({
+      ...a,
+      responsible: a.responsibleEntries.map((e) => e.name).sort((x, y) => x.localeCompare(y)),
+    }))
     .sort(
       (a, b) =>
         (a.schedule[0]?.start ?? '9999').localeCompare(b.schedule[0]?.start ?? '9999') ||

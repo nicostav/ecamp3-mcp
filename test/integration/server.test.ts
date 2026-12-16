@@ -494,6 +494,14 @@ describe('MCP server (live)', () => {
       })
       expect(done.isError, done.out).toBe(false)
       expect(jsonOf(done.out).responsible).toHaveLength(1)
+      const removed = await call('remove_responsible', {
+        camp: 'mcp-test-camp',
+        activity: 'mcp-test-act',
+        person: 'me',
+        confirm: true,
+      })
+      expect(removed.isError, removed.out).toBe(false)
+      expect(jsonOf(removed.out).responsible).toHaveLength(0)
     }, 60_000)
 
     it('create_camp creates a preparation day as a second period', async () => {
