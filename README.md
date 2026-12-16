@@ -30,7 +30,7 @@ docker build --target runtime -t ecamp3-mcp:dev .
 }
 ```
 
-Configuration variables are listed in [AGENTS.md](AGENTS.md#2-configuration). For a local eCamp instance in Docker, use `http://host.docker.internal:3000/api`, add `--add-host host.docker.internal:host-gateway` and set `ECAMP_COOKIE_PREFIX=localhost_`.
+Configuration variables are listed in [AGENTS.md](AGENTS.md#2-configuration). For a local eCamp instance in Docker, use `http://host.docker.internal:3000/api`, add `--add-host host.docker.internal:host-gateway` and set `ECAMP_COOKIE_PREFIX=localhost_`. Without it the prefix is derived from the host name, which is right for a public address like `app.ecamp3.ch` but not for `host.docker.internal`.
 
 ## Documentation
 

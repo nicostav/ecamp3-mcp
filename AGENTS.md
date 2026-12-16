@@ -55,10 +55,10 @@ All settings via environment variables:
 
 | Variable | Required | Description |
 |---|---|---|
-| `ECAMP_API_URL` | yes | API root, e.g. `http://localhost:3000/api` (the frontend uses `/api` relative to the frontend URL by default) |
+| `ECAMP_API_URL` | yes | API root, e.g. `http://localhost:3000/api`. A bare host such as `https://app.ecamp3.ch` means `<host>/api` |
 | `ECAMP_EMAIL` | yes* | Login identifier |
 | `ECAMP_PASSWORD` | yes* | Password |
-| `ECAMP_COOKIE_PREFIX` | no | Prefix of the JWT cookies; `localhost_` locally. **Verify** for production |
+| `ECAMP_COOKIE_PREFIX` | no | Prefix of the JWT cookies. Default: the host of the API URL with dots as underscores plus `_` (`localhost_`, `app_ecamp3_ch_`) |
 | `ECAMP_READ_ONLY` | no | `true` → no write tools are registered |
 | `ECAMP_ALLOWED_CAMPS` | no | Comma-separated camp IDs; writes are only allowed to these camps |
 
