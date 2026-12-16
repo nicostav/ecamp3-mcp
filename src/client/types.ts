@@ -102,6 +102,7 @@ export interface MaterialItem extends HalResource {
 export interface MaterialList extends HalResource {
   id: string
   name: string | null
+  itemCount?: number
 }
 
 export interface User extends HalResource {

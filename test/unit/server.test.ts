@@ -218,6 +218,7 @@ describe('MCP server', () => {
       'update_storyboard',
       'add_material_item',
       'add_material_list',
+      'update_material_list',
     ])
     expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',
@@ -228,6 +229,7 @@ describe('MCP server', () => {
       'get_checklist_coverage',
       'get_current_user',
       'get_day_responsibles',
+      'get_material_lists',
       'get_schedule',
       'list_activities',
       'list_camp_templates',

@@ -504,13 +504,23 @@ describe('MCP server (live)', () => {
       expect(jsonOf(removed.out).responsible).toHaveLength(0)
     }, 60_000)
 
-    it('add_material_list adds a list and refuses a duplicate', async () => {
+    it('add_material_list, get_material_lists and update_material_list manage lists', async () => {
       const base = { camp: 'mcp-test-camp', name: 'Testliste' }
       const added = await call('add_material_list', { ...base, confirm: true })
       expect(added.isError, added.out).toBe(false)
       expect(jsonOf(added.out).lists).toContain('Testliste')
       const again = await call('add_material_list', { ...base, confirm: true })
       expect(again.isError).toBe(true)
+      const shown = await call('get_material_lists', { camp: 'mcp-test-camp' })
+      expect(jsonOf(shown.out).lists.map((l: { name: string }) => l.name)).toContain('Testliste')
+      const renamed = await call('update_material_list', {
+        camp: 'mcp-test-camp',
+        list: 'Testliste',
+        newName: 'Umbenannt',
+        confirm: true,
+      })
+      expect(renamed.isError, renamed.out).toBe(false)
+      expect(jsonOf(renamed.out).list).toBe('Umbenannt')
     }, 60_000)
 
     it('content tools add and change text, storyboard rows and material', async () => {

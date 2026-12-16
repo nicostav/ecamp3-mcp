@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Read tool `get_material_lists` and write tool `update_material_list`: show the material lists of a camp, and rename one.
 - Write tool `add_material_list`: add a material list to a camp.
 - Write tools `add_text_section`, `update_text_section`, `update_storyboard` and `add_material_item`: add a text block, change or extend one, add or change a storyboard row, and add an item to the material of an activity. Text written to eCamp is read back and differences are reported.
 - Write tool `remove_responsible`: take a person off the responsible people of an activity. It is the only delete this server performs.

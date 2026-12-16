@@ -377,3 +377,11 @@ Add an item (article, optional quantity and unit) to the material of an activity
 ### `add_material_list`
 
 Add a material list (e.g. "Baumarkt") to a camp. Asks for a missing camp and name (at most 32 characters). Refuses a name the camp already has. Written after confirmation. Items are added with `add_material_item`.
+
+### `get_material_lists`
+
+The material lists of a camp with the number of items in each; lists that belong to one person are marked `personal`.
+
+### `update_material_list`
+
+Rename a material list. Asks for a missing camp, list and new name (at most 32 characters). Refuses a name the camp already has. Written after confirmation.
