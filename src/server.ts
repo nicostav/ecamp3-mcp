@@ -3,6 +3,7 @@ import type { Config } from './config.js'
 import { HalClient } from './client/hal.js'
 import { EcampClient, type ClientOptions } from './client/http.js'
 import { registerAdminTools } from './tools/admin.js'
+import { registerUpdateTools } from './tools/update.js'
 import { registerActivityTools } from './tools/activities.js'
 import { registerReportTools } from './tools/reports.js'
 import { registerCampTools } from './tools/camps.js'
@@ -24,6 +25,9 @@ export function createServer(config: Config, clientOptions: ClientOptions = {}):
   registerCampTools(server, ctx)
   registerActivityTools(server, ctx)
   registerReportTools(server, ctx)
-  if (!config.readOnly) registerAdminTools(server, ctx)
+  if (!config.readOnly) {
+    registerAdminTools(server, ctx)
+    registerUpdateTools(server, ctx)
+  }
   return server
 }

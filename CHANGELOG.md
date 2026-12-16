@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Write tool `update_camp`: changes title, motto, address and course details of a camp; shows the changes for confirmation.
 - `list_camp_templates` tool: the templates a new camp can start from, with their categories.
 - Write tool `create_camp`: creates a camp with one period, optionally from a template; asks for missing details and a confirmation (in a form when the client supports it). Not registered with `ECAMP_READ_ONLY=true`.
 - MCP server over stdio with the read-only `list_camps` tool (camps, periods and your role).

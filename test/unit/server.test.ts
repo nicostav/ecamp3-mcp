@@ -192,6 +192,7 @@ describe('MCP server', () => {
     const reading = tools.filter((t) => t.annotations?.readOnlyHint)
     expect(tools.filter((t) => !t.annotations?.readOnlyHint).map((t) => t.name)).toEqual([
       'create_camp',
+      'update_camp',
     ])
     expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',

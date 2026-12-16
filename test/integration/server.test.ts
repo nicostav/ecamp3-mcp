@@ -304,5 +304,20 @@ describe('MCP server (live)', () => {
       const overview = await call('get_camp_overview', { camp: 'mcp-test-camp' })
       expect(jsonOf(overview.out).periods[0]).toMatchObject({ days: 8 })
     }, 60_000)
+
+    it('update_camp changes and clears details after confirmation', async () => {
+      const args = { camp: 'mcp-test-camp', motto: 'Weltraum', city: 'Bern' }
+      const preview = await call('update_camp', args)
+      expect(preview.out).toContain('Motto: (empty) → Weltraum')
+      expect((await call('list_camps')).out).not.toContain('Weltraum')
+
+      const done = await call('update_camp', { ...args, confirm: true })
+      expect(done.isError).toBe(false)
+      expect(jsonOf(done.out).changed).toHaveLength(2)
+      expect(jsonOf(done.out)).not.toHaveProperty('notStored')
+
+      const cleared = await call('update_camp', { camp: 'mcp-test-camp', motto: '', confirm: true })
+      expect(jsonOf(cleared.out).changed[0]).toMatchObject({ from: 'Weltraum', to: null })
+    }, 60_000)
   })
 })
