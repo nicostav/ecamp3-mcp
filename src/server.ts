@@ -3,6 +3,7 @@ import type { Config } from './config.js'
 import { HalClient } from './client/hal.js'
 import { EcampClient, type ClientOptions } from './client/http.js'
 import { registerAdminTools } from './tools/admin.js'
+import { registerPeriodUpdateTool } from './tools/period-update.js'
 import { registerPeriodTools } from './tools/periods.js'
 import { registerUpdateTools } from './tools/update.js'
 import { registerActivityTools } from './tools/activities.js'
@@ -39,6 +40,7 @@ export function createServer(config: Config, clientOptions: ClientOptions = {}):
     registerAdminTools(server, ctx)
     registerUpdateTools(server, ctx)
     registerPeriodTools(server, ctx)
+    registerPeriodUpdateTool(server, ctx)
   }
   return server
 }

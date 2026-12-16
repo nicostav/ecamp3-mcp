@@ -247,3 +247,15 @@ Add another period to an existing camp.
 | Requests | 2 before adding (camps, periods) plus 1 when adding                                                                                                                                      |
 
 A missing camp and missing details are asked in one form (or in the chat), then the summary is confirmed. The days must not overlap a period the camp already has; the tool refuses them with the name and dates of that period. Changing or removing an existing period is not done by this tool.
+
+### `update_period`
+
+Change the name, first day or last day of an existing period.
+
+|          |                                                                                                                                                                                                                                                                                    |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (name), `period` (its name or one of its days), any of `periodName`, `start`, `end` (`DD.MM.YYYY` or `YYYY-MM-DD`), `moveProgramme`, `askFor` (`periodName`, `start`, `end`: named without a new value) and `confirm` (set only after the user agreed to the changes shown) |
+| Output   | `camp`, `period` (`description`, `start`, `end`, `days`) and, when activities were scheduled and the first day changed, `activities` (moved along, or kept on their dates)                                                                                                         |
+| Requests | 4 before changing (camps, periods, the camp's periods, schedule entries) plus 1 when changing                                                                                                                                                                                      |
+
+A missing camp or new value is asked in one form (or in the chat), a missing period is chosen from the camp's periods when it has several. The confirmation shows one line per change. When the first day changes and activities are scheduled in the period, the user decides whether they move along with it (same times relative to the start) or stay on their dates; in a form this is part of the confirmation, otherwise the tool asks for `moveProgramme`. The tool refuses days that overlap another period of the camp and days that would leave scheduled activities outside the period.

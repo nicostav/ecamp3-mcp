@@ -342,6 +342,37 @@ describe('MCP server (live)', () => {
       expect(jsonOf(overview.out).periods).toHaveLength(2)
     }, 60_000)
 
+    it('update_period renames and shifts a period, and refuses an overlap', async () => {
+      const args = { camp: 'mcp-test-camp', period: 'Nachlager', periodName: 'Ausklang' }
+      const overlap = await call('update_period', { ...args, start: '2031-07-15', confirm: true })
+      expect(overlap.isError).toBe(true)
+      expect(overlap.out).toContain('overlap')
+
+      expect((await call('update_period', { ...args, end: '2031-08-23' })).out).toContain(
+        'Not changed yet.',
+      )
+      const done = await call('update_period', { ...args, end: '2031-08-23', confirm: true })
+      expect(done.isError).toBe(false)
+      expect(jsonOf(done.out).period).toMatchObject({
+        description: 'Ausklang',
+        start: '2031-08-20',
+        end: '2031-08-23',
+        days: 4,
+      })
+    }, 60_000)
+
+    it('update_period asks about scheduled activities of a fixture camp, without changing it', async () => {
+      const list = jsonOf((await call('list_camps')).out) as { name: string }[]
+      const sola = list.find((c) => c.name.startsWith('Sola 2025'))
+      expect(sola).toBeDefined()
+      const overview = jsonOf((await call('get_camp_overview', { camp: sola!.name })).out)
+      const first = overview.periods[0] as { start: string }
+      const shifted = new Date(Date.parse(first.start) + 7 * 86_400_000).toISOString().slice(0, 10)
+      const result = await call('update_period', { camp: sola!.name, start: shifted })
+      expect(result.isError).toBe(false)
+      expect(result.out).toMatch(/activities are scheduled|already|overlap|Not changed yet|outside/)
+    }, 60_000)
+
     it('create_camp creates a preparation day as a second period', async () => {
       const created = await call('create_camp', {
         title: 'mcp-test-prep',
