@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { parseConfig } from '../../src/config.js'
+import { htmlToMarkdown, markdownToHtml } from '../../src/render/html.js'
 import { createServer } from '../../src/server.js'
 
 // Read-only check of the MCP tools against a local eCamp instance with fixture data.
@@ -227,5 +228,21 @@ describe('MCP server (live)', () => {
     expect(r.isError).toBe(false)
     expect(r.out).toContain('Ausbildungsziele')
     expect(r.out).not.toContain('"id"')
+  }, 60_000)
+
+  it('markdownToHtml keeps the real content of the fixture activities stable', async () => {
+    const list = jsonOf((await call('list_activities', { camp: 'Sola 2025' })).out)
+    let checked = 0
+    for (const a of list.slice(0, 8) as { title: string; start?: string }[]) {
+      const { out } = await call('get_activity', {
+        camp: 'Sola 2025',
+        activity: a.start ? `${a.title} (${a.start})` : a.title,
+      })
+      const content = String(jsonOf(out).content ?? '')
+      if (!content) continue
+      expect(htmlToMarkdown(markdownToHtml(content))).toBe(content)
+      checked++
+    }
+    expect(checked).toBeGreaterThan(0)
   }, 60_000)
 })
