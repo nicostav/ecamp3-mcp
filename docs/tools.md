@@ -307,3 +307,27 @@ Rename an activity state of a camp.
 | Requests | 3 before changing (camps, periods, the camp's states) plus 1 when changing                 |
 
 A missing camp is asked first, then a missing state and new name in one form. The tool refuses an unchanged name and a name another state of the camp has.
+
+### `invite_member`
+
+Invite a person to a camp by e-mail address, with a role.
+
+|          |                                                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (name), `email`, `role` (`guest`, `member` or `administrator`) and `confirm` (set only after the user agreed to the summary) |
+| Output   | `camp`, `email`, `role`, `status`                                                                                                   |
+| Requests | 5 before inviting (camps, periods, collaborations, profiles) plus 1 when inviting                                                   |
+
+A missing camp, e-mail address or role is asked in one form (or in the chat). The person receives an invitation by e-mail from eCamp. The tool refuses invalid addresses and people who are already in the camp or invited. `administrator` is eCamp's role `manager`.
+
+### `update_member_role`
+
+Change the role of a member of a camp, or of someone invited.
+
+|          |                                                                                                               |
+| -------- | ------------------------------------------------------------------------------------------------------------- |
+| Input    | `camp` (name), `member` (name or e-mail address), `role` (`guest`, `member` or `administrator`) and `confirm` |
+| Output   | `camp`, `person`, `role`                                                                                      |
+| Requests | 4 before changing (camps, periods, collaborations, profiles) plus 1 when changing                             |
+
+A missing camp is asked first, then a missing person and role in one form. The tool reports an unchanged role without writing. Changes the eCamp API does not allow (for example to your own role) are reported as its error. Nobody is removed.

@@ -421,6 +421,25 @@ describe('MCP server (live)', () => {
       expect(jsonOf(rename.out).state).toBe('Umbenannt')
     }, 60_000)
 
+    it('invite_member and update_member_role invite someone and change the role', async () => {
+      const base = { camp: 'mcp-test-camp' }
+      const invite = await call('invite_member', {
+        ...base,
+        email: 'mcp-test-invitee@example.com',
+        role: 'guest',
+        confirm: true,
+      })
+      expect(invite.isError, invite.out).toBe(false)
+      const change = await call('update_member_role', {
+        ...base,
+        member: 'mcp-test-invitee@example.com',
+        role: 'member',
+        confirm: true,
+      })
+      expect(change.isError, change.out).toBe(false)
+      expect(jsonOf(change.out).role).toBe('member')
+    }, 60_000)
+
     it('create_camp creates a preparation day as a second period', async () => {
       const created = await call('create_camp', {
         title: 'mcp-test-prep',
