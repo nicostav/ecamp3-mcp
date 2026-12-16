@@ -2,7 +2,13 @@ import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { Config } from '../config.js'
 import type { EcampClient } from '../client/http.js'
 import type { HalClient } from '../client/hal.js'
-import { EcampError } from '../client/errors.js'
+import {
+  ApiError,
+  AuthError,
+  LookupError,
+  RequestLimitError,
+  WriteBlockedError,
+} from '../client/errors.js'
 
 export interface ToolContext {
   config: Config
@@ -26,19 +32,46 @@ export function dataResult(summary: string, data: unknown): CallToolResult {
   return textResult(`${summary}\n\n${UNTRUSTED_NOTE}\n\n\`\`\`json\n${json}\n\`\`\``)
 }
 
-/** Error result for the model. Only messages of our own error types are passed on. */
+/**
+ * What the model may tell the user when something fails: short, plain and free of technical
+ * detail (no status codes, paths, setting names or talk about tools). The technical message goes
+ * to the log for the operator. Lookup errors already are user-level and list the options.
+ */
+function userMessage(error: unknown): string {
+  if (error instanceof LookupError) return error.message
+  if (error instanceof AuthError) {
+    return 'Signing in to eCamp failed. The login settings of this setup need to be checked.'
+  }
+  if (error instanceof WriteBlockedError) {
+    return 'Changes are not allowed in this setup (read-only mode or a restricted list of camps).'
+  }
+  if (error instanceof RequestLimitError) {
+    return 'This request was too large to answer in one go. Ask for a smaller part, for example one day or one category.'
+  }
+  if (error instanceof ApiError) {
+    if (error.status === 422) {
+      const list = error.violations
+        .map((v) => (v.field ? `${v.field}: ${v.message}` : v.message))
+        .join('; ')
+      return `eCamp did not accept the input${list ? `: ${list}` : '.'}`
+    }
+    if (error.status === 403) {
+      return 'You do not have permission for this in eCamp. Changing a camp needs at least the member role in it.'
+    }
+    if (error.status === 404) return 'That could not be found in eCamp.'
+    if (error.status === 0 || error.status >= 500) {
+      return 'eCamp is not available right now. Try again in a moment.'
+    }
+  }
+  return 'eCamp could not answer this. Try again in a moment.'
+}
+
+/** Error result for the model; the technical message is only logged (stderr, never stdout). */
 export function errorResult(error: unknown): CallToolResult {
-  if (error instanceof EcampError) {
-    return { isError: true, content: [{ type: 'text', text: error.message }] }
-  }
-  // Never forward unknown errors: they could carry internals. Log to stderr for the operator.
   console.error(
-    `Unexpected error in tool: ${error instanceof Error ? `${error.name}: ${error.message}` : 'unknown'}`,
+    `Tool failed: ${error instanceof Error ? `${error.name}: ${error.message}` : 'unknown'}`,
   )
-  return {
-    isError: true,
-    content: [{ type: 'text', text: 'Unexpected internal error. See the server log.' }],
-  }
+  return { isError: true, content: [{ type: 'text', text: userMessage(error) }] }
 }
 
 /** Run a tool body: fresh request budget, errors turned into error results. */

@@ -352,7 +352,8 @@ describe('MCP server', () => {
     await ready
     const result = await client.callTool({ name: 'list_camps', arguments: {} })
     expect(result.isError).toBe(true)
-    expect(text(result)).toMatch(/Forbidden \(403\)/)
+    expect(text(result)).toMatch(/do not have permission/)
+    expect(text(result)).not.toMatch(/403|\/camps|GET/)
   })
 
   it('does not forward unexpected errors', async () => {
