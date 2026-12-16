@@ -17,6 +17,7 @@ This document is for coding agents. Read it fully before changing code.
 - **HTTP:** `undici` / native `fetch` plus a custom cookie jar (see §3). No heavy HAL libraries — a minimal in-house HAL client.
 - **Tests:** `vitest`. Integration tests against a local eCamp instance (see §8).
 - **Lint/format:** `eslint` + `prettier`. Before every commit: `npm run lint && npm run typecheck && npm test`.
+- **CI:** `.github/workflows/ci.yml` runs the same checks plus `npm run build` on Node 20 and 22, and builds the production image. Integration tests do not run in CI.
 - **Run everything in Docker:** `docker compose run --rm dev npm run lint` (same for `typecheck`, `test`, `build`). `docker build --target runtime .` builds the production image (stdio server). Do not install dependencies on the host.
 - **Logging:** `stderr` only (stdout belongs to the MCP protocol). Never log passwords, cookies or JWTs.
 
