@@ -217,6 +217,7 @@ describe('MCP server', () => {
       'update_text_section',
       'update_storyboard',
       'add_material_item',
+      'add_material_list',
     ])
     expect(reading.map((t) => t.name).sort()).toEqual([
       'find_conflicts',

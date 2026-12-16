@@ -373,3 +373,7 @@ Add a row to the storyboard of an activity (`action` `add`, the default) or chan
 ### `add_material_item`
 
 Add an item (article, optional quantity and unit) to the material of an activity, in one of the camp's material lists. Asks for a missing camp, activity, article and, when the camp has several lists, the list. A material block is added to the activity when it has none. Written after confirmation.
+
+### `add_material_list`
+
+Add a material list (e.g. "Baumarkt") to a camp. Asks for a missing camp and name (at most 32 characters). Refuses a name the camp already has. Written after confirmation. Items are added with `add_material_item`.
