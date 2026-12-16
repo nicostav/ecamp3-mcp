@@ -42,10 +42,19 @@ src/
   reports/            # pure functions for reports (no I/O, easy to test)
   render/
     html.ts           # Markdown <-> allowed HTML
+manifest.json         # desktop extension (.mcpb): install form and tool list
+scripts/release.mjs   # release notes from CHANGELOG.md, version stamping
 test/
   unit/
   integration/
 ```
+
+### Release
+
+- Tag `vX.Y.Z` builds and publishes the `.mcpb` (`.github/workflows/release.yml`); the tag is the version, `package.json` and `manifest.json` keep `0.0.0` and are stamped at build time.
+- Before tagging, rename `## [Unreleased]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` and add a new empty `## [Unreleased]`. The release notes are that section; the workflow fails without it.
+- `manifest.json` lists every tool; a unit test fails when the list and the registered tools differ. Add the tool there in the same commit as the tool.
+- Build locally: `npm run package` (Docker, writes `dist-mcpb/`; add `--build-arg VERSION=x.y.z` via `docker build` for a specific version).
 
 ---
 
@@ -55,10 +64,10 @@ All settings via environment variables:
 
 | Variable | Required | Description |
 |---|---|---|
-| `ECAMP_API_URL` | yes | API root, e.g. `http://localhost:3000/api` (the frontend uses `/api` relative to the frontend URL by default) |
+| `ECAMP_API_URL` | yes | API root, e.g. `http://localhost:3000/api`. A bare host such as `https://app.ecamp3.ch` means `<host>/api` |
 | `ECAMP_EMAIL` | yes* | Login identifier |
 | `ECAMP_PASSWORD` | yes* | Password |
-| `ECAMP_COOKIE_PREFIX` | no | Prefix of the JWT cookies; `localhost_` locally. **Verify** for production |
+| `ECAMP_COOKIE_PREFIX` | no | Prefix of the JWT cookies. Default: the host of the API URL with dots as underscores plus `_` (`localhost_`, `app_ecamp3_ch_`) |
 | `ECAMP_READ_ONLY` | no | `true` → no write tools are registered |
 | `ECAMP_ALLOWED_CAMPS` | no | Comma-separated camp IDs; writes are only allowed to these camps |
 

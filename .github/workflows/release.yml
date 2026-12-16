@@ -1,0 +1,45 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Build the extension and publish the release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # The tag is the version; the changelog must have an entry for it.
+      - name: Release notes
+        run: |
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          node scripts/release.mjs notes "${TAG#v}" > release-notes.md
+      - name: Build the extension
+        run: |
+          docker build --target mcpb-out --build-arg VERSION="$VERSION" --output dist-mcpb .
+          cd dist-mcpb && sha256sum "ecamp3-mcp-$VERSION.mcpb" > "ecamp3-mcp-$VERSION.mcpb.sha256"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=""
+          case "$VERSION" in *-*) flags="--prerelease" ;; esac
+          gh release create "$TAG" $flags --verify-tag --title "$TAG" --notes-file release-notes.md \
+            "dist-mcpb/ecamp3-mcp-$VERSION.mcpb" "dist-mcpb/ecamp3-mcp-$VERSION.mcpb.sha256"

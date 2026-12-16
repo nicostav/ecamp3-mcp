@@ -12,7 +12,7 @@ describe('parseConfig', () => {
     expect(parseConfig(base)).toEqual({
       apiUrl: 'http://localhost:3000/api',
       auth: { type: 'password', email: 'a@example.com', password: 'secret-password-123' },
-      cookiePrefix: '',
+      cookiePrefix: 'localhost_',
       readOnly: false,
       allowedCamps: [],
     })
@@ -22,6 +22,22 @@ describe('parseConfig', () => {
     expect(parseConfig({ ...base, ECAMP_API_URL: 'http://localhost:3000/api//' }).apiUrl).toBe(
       'http://localhost:3000/api',
     )
+  })
+
+  it('adds /api to a bare host and derives the cookie prefix from it', () => {
+    const c = parseConfig({ ...base, ECAMP_API_URL: 'https://app.ecamp3.ch/' })
+    expect(c.apiUrl).toBe('https://app.ecamp3.ch/api')
+    expect(c.cookiePrefix).toBe('app_ecamp3_ch_')
+  })
+
+  it('keeps an explicit path and an explicit cookie prefix', () => {
+    const c = parseConfig({
+      ...base,
+      ECAMP_API_URL: 'https://example.org/camps/api',
+      ECAMP_COOKIE_PREFIX: 'x_',
+    })
+    expect(c.apiUrl).toBe('https://example.org/camps/api')
+    expect(c.cookiePrefix).toBe('x_')
   })
 
   it('rejects a missing API URL', () => {
@@ -34,7 +50,7 @@ describe('parseConfig', () => {
 
   it('treats empty strings as unset', () => {
     const c = parseConfig({ ...base, ECAMP_COOKIE_PREFIX: '', ECAMP_ALLOWED_CAMPS: '' })
-    expect(c.cookiePrefix).toBe('')
+    expect(c.cookiePrefix).toBe('localhost_')
     expect(c.allowedCamps).toEqual([])
   })
 

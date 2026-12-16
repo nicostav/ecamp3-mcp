@@ -4,6 +4,16 @@ MCP server for [eCamp v3](https://www.ecamp3.ch). It lets an AI assistant create
 
 Unofficial project; not developed or endorsed by the eCamp team.
 
+## Install in Claude Desktop
+
+1. Download `ecamp3-mcp-<version>.mcpb` from the [latest release](../../releases/latest).
+2. Open the file (double click, or drag it into Claude Desktop) and choose **Install**.
+3. Fill in the form: the eCamp address (default `https://app.ecamp3.ch`), your e-mail address and your password. The password is kept in the system keychain.
+
+If you sign in to eCamp with MiData or Google, set a password in your eCamp profile first and use it here. Optional settings: _Read only_ turns off every tool that changes data; _Allowed camps_ limits changes to the camps you list.
+
+Changes are only written after you have confirmed a summary. Build the file yourself with `npm run package`.
+
 ## Usage with OpenCode
 
 Build the image and register it as an MCP server. Name the key with an `mcp_` prefix: OpenCode derives permission names from it, so rules like `mcp_*` apply.
@@ -30,7 +40,7 @@ docker build --target runtime -t ecamp3-mcp:dev .
 }
 ```
 
-Configuration variables are listed in [AGENTS.md](AGENTS.md#2-configuration). For a local eCamp instance in Docker, use `http://host.docker.internal:3000/api`, add `--add-host host.docker.internal:host-gateway` and set `ECAMP_COOKIE_PREFIX=localhost_`.
+Configuration variables are listed in [AGENTS.md](AGENTS.md#2-configuration). For a local eCamp instance in Docker, use `http://host.docker.internal:3000/api`, add `--add-host host.docker.internal:host-gateway` and set `ECAMP_COOKIE_PREFIX=localhost_`. Without it the prefix is derived from the host name, which is right for a public address like `app.ecamp3.ch` but not for `host.docker.internal`.
 
 ## Documentation
 

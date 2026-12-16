@@ -9,7 +9,7 @@ export interface Config {
   /** API root without trailing slash, e.g. `http://localhost:3000/api` */
   apiUrl: string
   auth: Auth
-  /** Prefix of the JWT cookies, e.g. `localhost_` locally. Empty when unset. */
+  /** Prefix of the JWT cookies, e.g. `localhost_` locally. Taken from the host when unset. */
   cookiePrefix: string
   readOnly: boolean
   /** Empty means no restriction. */
@@ -53,7 +53,14 @@ function parseApiUrl(raw: string): string {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new ConfigError('ECAMP_API_URL: must use http or https')
   }
-  return raw.replace(/\/+$/, '')
+  // A bare host such as https://app.ecamp3.ch means the API under /api, like the web app uses.
+  const path = url.pathname.replace(/\/+$/, '')
+  return path === '' && !url.search && !url.hash ? `${url.origin}/api` : raw.replace(/\/+$/, '')
+}
+
+/** eCamp names its cookies after the host: `app.ecamp3.ch` gives `app_ecamp3_ch_`. */
+function cookiePrefixFor(apiUrl: string): string {
+  return `${new URL(apiUrl).hostname.replace(/\./g, '_')}_`
 }
 
 function parseAuth(env: z.infer<typeof envSchema>): Auth {
@@ -83,10 +90,11 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     throw new ConfigError(`invalid configuration: ${problems.join('; ')}`)
   }
   const e = parsed.data
+  const apiUrl = parseApiUrl(e.ECAMP_API_URL)
   return {
-    apiUrl: parseApiUrl(e.ECAMP_API_URL),
+    apiUrl,
     auth: parseAuth(e),
-    cookiePrefix: e.ECAMP_COOKIE_PREFIX ?? '',
+    cookiePrefix: e.ECAMP_COOKIE_PREFIX ?? cookiePrefixFor(apiUrl),
     readOnly: e.ECAMP_READ_ONLY === 'true',
     allowedCamps: (e.ECAMP_ALLOWED_CAMPS ?? '')
       .split(',')

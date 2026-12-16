@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { Config } from './config.js'
 import { HalClient } from './client/hal.js'
@@ -27,7 +28,16 @@ export const INSTRUCTIONS =
   'When the user speaks of themselves ("me", "my tasks"), look up who they are; never ask them for their own name. ' +
   'Do not mention which tool you used or could use, and do not offer follow-up steps by ' +
   'naming tools. Offer further changes in plain words only when the user asks what else is possible.'
-export const SERVER_VERSION = '0.0.0'
+/** The version of package.json, which sits next to the compiled files in every layout. */
+function readVersion(): string {
+  try {
+    const file = new URL('../package.json', import.meta.url)
+    return (JSON.parse(readFileSync(file, 'utf8')) as { version?: string }).version ?? '0.0.0'
+  } catch {
+    return '0.0.0'
+  }
+}
+export const SERVER_VERSION = readVersion()
 
 /**
  * Build the MCP server with all tools registered. Transport-agnostic so tests can connect it

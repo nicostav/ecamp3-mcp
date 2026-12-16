@@ -12,7 +12,8 @@
     "outDir": "dist",
     "rootDir": ".",
     "sourceMap": true,
-    "types": ["node"]
+    "types": ["node"],
+    "allowJs": true
   },
-  "include": ["src", "test", "*.config.ts"]
+  "include": ["src", "test", "scripts", "*.config.ts"]
 }
