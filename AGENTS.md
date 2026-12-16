@@ -152,6 +152,9 @@ Tools are **task-oriented**, not 1:1 endpoint wrappers.
 - `material_summary` — material aggregated across the camp
 
 ### Rules
+- Camps are always given **by name**, never by ID (users do not know IDs). Resolve names with `tools/resolve.ts`; IDs stay internal and never appear in tool input or output.
+- Keep results and descriptions neutral: do not name other tools and do not add warnings; the code block already marks eCamp data as untrusted.
+- Every tool is documented in `docs/tools.md`; update it in the same commit as the tool.
 - Every tool: precise `description` (when to use, when not), zod schema with field descriptions, examples for time values.
 - Times in the tool interface as ISO date + time (`2027-07-12T09:30`); convert to `startOffset`/`endOffset` internally.
 - Compact results: IDs, titles, relevant fields. Never pass full HAL documents to the model.

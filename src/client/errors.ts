@@ -13,6 +13,9 @@ export class WriteBlockedError extends EcampError {}
 
 export class RequestLimitError extends EcampError {}
 
+/** A name given by the model matched no resource, or more than one. The message says how to fix it. */
+export class LookupError extends EcampError {}
+
 export interface Violation {
   field: string
   message: string

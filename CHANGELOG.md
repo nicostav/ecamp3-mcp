@@ -8,3 +8,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - MCP server over stdio with the read-only `list_camps` tool (camps, periods and your role).
+- `get_camp_members` tool: members of a camp with e-mail address, role and status.
+- Camps are given by name (short title, title or `Name (date)`); ambiguous names list the candidates. No tool input or output contains IDs.
+- `docs/tools.md` documents every tool.

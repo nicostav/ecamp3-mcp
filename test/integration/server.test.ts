@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { parseConfig } from '../../src/config.js'
@@ -13,21 +13,53 @@ const config = parseConfig({
 })
 
 describe('MCP server (live)', () => {
-  it('list_camps returns the fixture camps with periods and roles', async () => {
+  const client = new Client({ name: 'integration', version: '0.0.0' })
+
+  beforeAll(async () => {
     const server = createServer(config)
-    const client = new Client({ name: 'integration', version: '0.0.0' })
     const [a, b] = InMemoryTransport.createLinkedPair()
     await Promise.all([server.connect(a), client.connect(b)])
+  })
+  afterAll(() => client.close())
 
-    const result = await client.callTool({ name: 'list_camps', arguments: {} })
-    await client.close()
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const result = await client.callTool({ name, arguments: args })
+    const out = (result as { content: { text: string }[] }).content[0]!.text
+    return { isError: Boolean(result.isError), out }
+  }
+  const jsonOf = (out: string) => JSON.parse(/```json\n([\s\S]*)\n```$/.exec(out)![1]!)
 
-    const content = (result as { content: { text: string }[] }).content
-    expect(result.isError).toBeFalsy()
-    const json = JSON.parse(/```json\n([\s\S]*)\n```$/.exec(content[0]!.text)![1]!)
+  it('list_camps returns the fixture camps with periods and roles, without IDs', async () => {
+    const { isError, out } = await call('list_camps')
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
     expect(json.length).toBeGreaterThan(0)
-    expect(json[0]).toMatchObject({ id: expect.any(String), title: expect.any(String) })
-    expect(json.some((c: { role: string | null }) => c.role !== null)).toBe(true)
+    expect(json[0]).toMatchObject({ name: expect.any(String) })
+    expect(json.some((c: { yourRole?: string }) => c.yourRole !== undefined)).toBe(true)
     expect(json.some((c: { periods: unknown[] }) => c.periods.length > 0)).toBe(true)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('get_camp_members answers by camp name', async () => {
+    const { isError, out } = await call('get_camp_members', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.camp).toMatch(/^Sola 2025/)
+    expect(json.members.length).toBeGreaterThan(0)
+    expect(json.members.map((m: { name: string }) => m.name)).toContain('Luke Skywalker')
+    expect(JSON.stringify(json)).not.toContain('"id"')
+    expect(json.members.find((m: { name: string }) => m.name === 'Luke Skywalker').email).toBe(
+      'luke@skywalker.com',
+    )
+  })
+
+  it('get_camp_members lists the candidates for an ambiguous or unknown name', async () => {
+    const ambiguous = await call('get_camp_members', { camp: 'Pfila 2023' })
+    expect(ambiguous.isError).toBe(true)
+    expect(ambiguous.out).toMatch(/matches 2 camps|same name and start date/)
+
+    const unknown = await call('get_camp_members', { camp: 'No such camp' })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.out).toContain('Your camps:')
   })
 })

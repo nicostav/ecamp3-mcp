@@ -55,6 +55,17 @@ export interface Activity extends HalResource {
   location: string
 }
 
+export interface User extends HalResource {
+  id: string
+  displayName: string
+}
+
+/** Embeds `user` (not for invitations to people without an account) and `camp`. */
+/** Readable by every logged-in user, filtered by camp. Links to its `user`. */
+export interface Profile extends HalResource {
+  email: string | null
+}
+
 export interface CampCollaboration extends HalResource {
   id: string
   status: 'established' | 'invited' | 'inactive' | string
