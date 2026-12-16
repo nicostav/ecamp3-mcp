@@ -62,4 +62,39 @@ describe('MCP server (live)', () => {
     expect(unknown.isError).toBe(true)
     expect(unknown.out).toContain('Your camps:')
   })
+
+  it('get_camp_overview summarizes the fixture camp', async () => {
+    const { isError, out } = await call('get_camp_overview', { camp: 'Sola 2025' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.title).toBe('Star Wars')
+    expect(json.periods[0].days).toBeGreaterThan(0)
+    expect(json.activities).toBeGreaterThan(0)
+    expect(json.byCategory.length).toBeGreaterThan(0)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('list_activities filters by category and shows times and responsibles', async () => {
+    const { isError, out } = await call('list_activities', { camp: 'Sola 2025', category: 'LS' })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.length).toBeGreaterThan(0)
+    for (const a of json) expect(a.category).toMatch(/^LS /)
+    expect(json[0].schedule[0].start).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)
+    expect(json.some((a: { responsible?: string[] }) => a.responsible?.length)).toBe(true)
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
+
+  it('get_activity returns the content of an activity as Markdown', async () => {
+    const { isError, out } = await call('get_activity', {
+      camp: 'Sola 2025',
+      activity: 'Macht und Verantwortung',
+    })
+    expect(isError).toBe(false)
+    const json = jsonOf(out)
+    expect(json.title).toBe('Macht und Verantwortung')
+    expect(json.content).toContain('Die Teilnehmer diskutieren')
+    expect(json.contentNotShown).toBeUndefined()
+    expect(JSON.stringify(json)).not.toContain('"id"')
+  })
 })

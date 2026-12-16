@@ -49,10 +49,36 @@ export interface ActivityResponsible extends HalResource {
   id: string
 }
 
+/** Embeds `scheduleEntries`, `activityResponsibles` and `progressLabel`; links `category`, `rootContentNode`. */
 export interface Activity extends HalResource {
   id: string
   title: string
   location: string
+}
+
+/** One node of an activity's content tree. Links `parent` (absent on the root). */
+export interface ContentNode extends HalResource {
+  id: string
+  /** e.g. `SingleText`, `Storyboard`, `ColumnLayout` */
+  contentTypeName: string
+  slot: string | null
+  position: number
+  instanceName: string | null
+  /** Shape depends on `contentTypeName`; validated server-side by a JSON schema. */
+  data: Record<string, unknown> | null
+}
+
+/** Embedded in material nodes; links `materialList`. */
+export interface MaterialItem extends HalResource {
+  id: string
+  article: string | null
+  quantity: number | null
+  unit: string | null
+}
+
+export interface MaterialList extends HalResource {
+  id: string
+  name: string | null
 }
 
 export interface User extends HalResource {

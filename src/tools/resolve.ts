@@ -54,3 +54,50 @@ function ambiguous(query: string, matches: readonly Resolvable[]): LookupError {
         : 'Ask which one is meant, then use its full name with the date.'),
   )
 }
+
+export interface NamedActivity {
+  title: string
+  schedule: readonly { start: string }[]
+}
+
+/** How an activity is named to the model when a title is not enough: `Title (2037-07-16 15:00)`. */
+export function activityLabel(activity: NamedActivity): string {
+  const start = activity.schedule.map((s) => s.start).sort()[0]
+  return start ? `${activity.title} (${start})` : activity.title
+}
+
+/**
+ * Find the activity a user means by title within one camp: case-insensitive, an exact title or
+ * label wins, otherwise a title contained in exactly one activity is accepted.
+ */
+export function resolveActivity<T extends NamedActivity>(
+  query: string,
+  activities: readonly T[],
+): T {
+  const wanted = normalize(query)
+  if (!wanted) throw new LookupError('Give the title of an activity.')
+  const labels = (a: T) => [normalize(a.title), normalize(activityLabel(a))]
+
+  const exact = activities.filter((a) => labels(a).includes(wanted))
+  const partial = activities.filter((a) => labels(a).some((n) => n.includes(wanted)))
+  const matches = exact.length > 0 ? exact : partial
+  if (matches.length === 1) return matches[0] as T
+
+  const shown = (list: readonly T[]) =>
+    list
+      .slice(0, 20)
+      .map((a) => JSON.stringify(activityLabel(a)))
+      .join(', ')
+  if (matches.length === 0) {
+    throw new LookupError(
+      `No activity matches ${JSON.stringify(query)}. Activities in this camp: ${shown(activities) || 'none'}.`,
+    )
+  }
+  const identical = new Set(matches.map(activityLabel)).size < matches.length
+  throw new LookupError(
+    `${JSON.stringify(query)} matches ${matches.length} activities: ${shown(matches)}. ` +
+      (identical
+        ? 'Some have the same title and start time. Ask which one is meant.'
+        : 'Ask which one is meant, then use its full title with the time.'),
+  )
+}

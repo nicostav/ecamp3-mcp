@@ -111,7 +111,7 @@ export function memberViews(
 }
 
 /** The user's own camps (2 requests). */
-async function loadCamps(ctx: ToolContext, me: string): Promise<CampInfo[]> {
+export async function loadCamps(ctx: ToolContext, me: string): Promise<CampInfo[]> {
   const [camps, periods] = await Promise.all([
     ctx.hal.getCollection<Camp>('/camps', { campCollaborator: me }),
     ctx.hal.getCollection<Period>('/periods', { campCollaborator: me }),

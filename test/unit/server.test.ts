@@ -189,7 +189,13 @@ describe('MCP server', () => {
     open = client
     await ready
     const { tools } = await client.listTools()
-    expect(tools.map((t) => t.name).sort()).toEqual(['get_camp_members', 'list_camps'])
+    expect(tools.map((t) => t.name).sort()).toEqual([
+      'get_activity',
+      'get_camp_members',
+      'get_camp_overview',
+      'list_activities',
+      'list_camps',
+    ])
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true)
     expect(JSON.stringify(tools)).not.toMatch(/\bID\b|campId/i)
   })
