@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `create_camp` takes further periods (`morePeriods`, e.g. a preparation day), names the main period "Hauptlager" when no name is given, and only asks for required details.
+- Write tools `add_activity_state` and `update_activity_state`: add an activity state to a camp, or rename one.
 - Write tools `add_category` and `update_category`: add a category to a camp, or change its name, short name, colour or numbering.
 - Write tool `update_period`: renames a period or changes its first and last day; asks whether scheduled activities move along with a new first day.
 - Write tool `add_period`: adds a period to a camp; refuses days that overlap an existing period.

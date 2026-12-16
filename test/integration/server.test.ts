@@ -403,6 +403,24 @@ describe('MCP server (live)', () => {
       })
     }, 60_000)
 
+    it('add_activity_state and update_activity_state add and rename a state', async () => {
+      const base = { camp: 'mcp-test-camp' }
+      const add = await call('add_activity_state', {
+        ...base,
+        stateName: 'Testzustand',
+        confirm: true,
+      })
+      expect(add.isError, add.out).toBe(false)
+      const rename = await call('update_activity_state', {
+        ...base,
+        state: 'Testzustand',
+        newName: 'Umbenannt',
+        confirm: true,
+      })
+      expect(rename.isError, rename.out).toBe(false)
+      expect(jsonOf(rename.out).state).toBe('Umbenannt')
+    }, 60_000)
+
     it('create_camp creates a preparation day as a second period', async () => {
       const created = await call('create_camp', {
         title: 'mcp-test-prep',

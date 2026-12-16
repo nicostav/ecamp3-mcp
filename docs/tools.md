@@ -283,3 +283,27 @@ Change the name, short name, colour or numbering of an existing category.
 | Requests | 3 before changing (camps, periods, the camp's categories) plus 1 when changing                                                                           |
 
 A missing camp or new value is asked in one form, a missing category is chosen from the camp's categories. The confirmation lists only what differs; only those fields are sent.
+
+### `add_activity_state`
+
+Add an activity state (the progress of an activity, such as "In planning") to a camp, after the existing ones.
+
+|          |                                                                        |
+| -------- | ---------------------------------------------------------------------- |
+| Input    | `camp` (name), `stateName` (at most 32 characters) and `confirm`       |
+| Output   | `camp`, `state`, `statesInCamp`                                        |
+| Requests | 3 before adding (camps, periods, the camp's states) plus 1 when adding |
+
+A missing camp or name is asked in one form (or in the chat). The tool refuses a name the camp already has. Nothing is added before the user confirms the summary, which lists the existing states.
+
+### `update_activity_state`
+
+Rename an activity state of a camp.
+
+|          |                                                                                            |
+| -------- | ------------------------------------------------------------------------------------------ |
+| Input    | `camp` (name), `state` (its current name), `newName` (at most 32 characters) and `confirm` |
+| Output   | `camp`, `state` (the new name)                                                             |
+| Requests | 3 before changing (camps, periods, the camp's states) plus 1 when changing                 |
+
+A missing camp is asked first, then a missing state and new name in one form. The tool refuses an unchanged name and a name another state of the camp has.
