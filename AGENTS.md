@@ -27,7 +27,9 @@ src/
   index.ts            # MCP server bootstrap, tool registration
   config.ts           # env parsing (zod)
   client/
-    http.ts           # fetch wrapper, cookie jar, auth, refresh, retry
+    http.ts           # fetch wrapper, auth, refresh, retry, write guards, request cap
+    cookies.ts        # in-memory cookie jar
+    errors.ts         # error types, API error translation
     hal.ts            # HAL parsing: _links, _embedded, IRIs
     types.ts          # types for eCamp resources (only fields we use)
   tools/
@@ -71,7 +73,7 @@ Facts from `api/config/packages/security.yaml` and `lexik_jwt_authentication.yam
   - `<prefix>jwt_hp` — header + payload
   - `<prefix>jwt_s` — signature (HttpOnly)
 - The API accepts the JWT **only** via these split cookies. An `Authorization: Bearer` header is **not** read.
-- Refresh: `POST /token/refresh` (refresh token is also cookie-based — verify behaviour in the code).
+- Refresh: `POST /token/refresh` with only the `<prefix>refresh_token` cookie (HttpOnly, 30 days) returns `204` and a fresh set of all three cookies. Refresh tokens are **single-use** (rotated on every refresh; replaying one gives `401`), so the jar must always store the new one and concurrent refreshes must be serialized.
 - OAuth (Google, Hitobito/MiData) uses browser redirects and is **out of scope** for this server.
 
 Requirements for `client/http.ts`:
