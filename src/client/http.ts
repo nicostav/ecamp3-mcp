@@ -1,5 +1,6 @@
 import type { Config } from '../config.js'
 import { CookieJar } from './cookies.js'
+import { readUserIri } from './jwt.js'
 import { ApiError, AuthError, RequestLimitError, WriteBlockedError, toApiError } from './errors.js'
 
 export type QueryValue = string | number | boolean | readonly (string | number | boolean)[]
@@ -72,6 +73,15 @@ export class EcampClient {
   /** Reset the request counter. Call once at the start of each tool call. */
   startOperation(limit: number = this.defaultLimit): void {
     this.budget = { limit, used: 0 }
+  }
+
+  /**
+   * IRI of the logged-in user, read from the session cookie. Needed for filters such as
+   * `GET /camps?campCollaborator=<iri>`.
+   */
+  async currentUserIri(): Promise<string> {
+    await this.ensureSession()
+    return readUserIri(this.jar.get(this.cookieName('jwt_hp')) ?? '')
   }
 
   get<T = unknown>(path: string, options: RequestOptions = {}): Promise<ApiResponse<T>> {

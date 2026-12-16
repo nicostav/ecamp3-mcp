@@ -30,7 +30,8 @@ src/
     http.ts           # fetch wrapper, auth, refresh, retry, write guards, request cap
     cookies.ts        # in-memory cookie jar
     errors.ts         # error types, API error translation
-    hal.ts            # HAL parsing: _links, _embedded, IRIs
+    hal.ts            # HAL parsing: _links, _embedded, IRIs, collection paging
+    jwt.ts            # reads the user IRI from the session cookie
     types.ts          # types for eCamp resources (only fields we use)
   tools/
     camps.ts
@@ -104,7 +105,13 @@ Do not: patch eCamp code, bypass auth, or persist cookies to disk without an exp
 
 **The OpenAPI docs of the target instance are authoritative** (`<API_URL>/docs`). If they differ from this table, the docs win — and update this table.
 
-Resources are referenced by IRI (e.g. `"/categories/1a2b3c4d"`), not by bare ID.
+Resources are referenced by IRI (e.g. `"/api/categories/1a2b3c4d"`, including the API path prefix), not by bare ID. `client/hal.ts` converts between IRIs and API paths (`/categories/1a2b3c4d`, relative to `ECAMP_API_URL`).
+
+Verified API behaviour (local instance):
+- Collections are `{_links: {self, items: [{href}]}, totalItems, _embedded: {items: [...]}}` with the full resources embedded. Collections seen so far (76 content nodes) are not paged; `getCollection` still follows `_links.next`.
+- Activities embed `scheduleEntries` (with ISO `start`/`end`, `dayNumber`, `number`), `progressLabel` and `activityResponsibles`.
+- Own camps: `GET /camps?campCollaborator=<user IRI>`. The user IRI is in the payload of the `jwt_hp` cookie (`user`), exposed as `EcampClient.currentUserIri()`. `isPrototype` only accepts `true`.
+- Collection filters are required for scoped resources (e.g. `activities?camp=<IRI>`); the root document `GET /api/` lists all endpoints and their filters.
 
 ---
 
