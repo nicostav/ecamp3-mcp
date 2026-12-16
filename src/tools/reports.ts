@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { CONFLICT_CHECKS, findConflicts } from '../reports/conflicts.js'
 import { CHECKS, findIncomplete } from '../reports/incomplete.js'
 import { materialSummary } from '../reports/material.js'
+import { checklistCoverage } from '../reports/checklists.js'
 import { dayResponsibles } from '../reports/days.js'
 import { dailySchedule } from '../reports/schedule.js'
 import { searchActivities, type SearchEntry } from '../reports/search.js'
@@ -13,6 +14,8 @@ import { LookupError } from '../client/errors.js'
 import { embeddedOne } from '../client/hal.js'
 import type {
   CampCollaboration,
+  Checklist,
+  ChecklistItem,
   ContentNode,
   Day,
   MaterialItem,
@@ -20,6 +23,7 @@ import type {
   User,
 } from '../client/types.js'
 import { loadCampDataFor } from './activities.js'
+import { loadChecklistGroups } from './checklists.js'
 import { renderContent } from './content.js'
 import { loadCamps } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
@@ -28,13 +32,16 @@ import { dataResult, runTool, type ToolContext } from './result.js'
 /** Group content nodes by their root and render each activity's content. */
 function contentByRoot(
   nodes: readonly ContentNode[],
+  checklists?: Parameters<typeof renderContent>[2],
 ): Map<string, ReturnType<typeof renderContent>> {
   const byRoot = new Map<string, ContentNode[]>()
   for (const node of nodes) {
     const root = linkHref(node, 'root') ?? linkHref(node, 'self') ?? ''
     byRoot.set(root, [...(byRoot.get(root) ?? []), node])
   }
-  return new Map([...byRoot].map(([root, group]) => [root, renderContent(group)]))
+  return new Map(
+    [...byRoot].map(([root, group]) => [root, renderContent(group, undefined, checklists)]),
+  )
 }
 
 const readOnly = { readOnlyHint: true, openWorldHint: true }
@@ -386,7 +393,10 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
           const nodes = await ctx.hal.getCollection<ContentNode>('/content_nodes', {
             camp: campIri,
           })
-          const content = contentByRoot(nodes.items)
+          const content = contentByRoot(
+            nodes.items,
+            await loadChecklistGroups(ctx, campIri, nodes.items),
+          )
           for (const activity of activities) {
             entries.push({
               camp: campLabel(camp),
@@ -401,6 +411,47 @@ export function registerReportTools(server: McpServer, ctx: ToolContext): void {
             ? `${total} matching activities${total > hits.length ? `, the first ${hits.length} are shown` : ''}.`
             : 'No matching activities.',
           hits,
+        )
+      }),
+  )
+
+  server.registerTool(
+    'get_checklist_coverage',
+    {
+      title: 'Checklist coverage',
+      description:
+        'Which items of the camp checklists (e.g. training goals) are covered by which ' +
+        'activities, and which items no activity covers yet. Optional "checklist" (part of its ' +
+        'name) limits the report to one checklist.',
+      inputSchema: {
+        camp: z.string().min(1).describe('Name or title of the camp, e.g. "Sola 2025"'),
+        checklist: z.string().min(1).optional().describe('Part of a checklist name, e.g. "Ziele"'),
+      },
+      annotations: readOnly,
+    },
+    ({ camp: query, checklist }) =>
+      runTool(ctx, async () => {
+        const me = await ctx.client.currentUserIri()
+        const camp = resolveCamp(query, await loadCamps(ctx, me))
+        const { activities, campIri } = await loadCampDataFor(ctx, camp, me)
+        const [lists, items, nodes] = await Promise.all([
+          ctx.hal.getCollection<Checklist>('/checklists', { camp: campIri }),
+          ctx.hal.getCollection<ChecklistItem>('/checklist_items', { 'checklist.camp': campIri }),
+          ctx.hal.getCollection<ContentNode>('/content_nodes', { camp: campIri }),
+        ])
+        const result = checklistCoverage(
+          lists.items,
+          items.items,
+          nodes.items,
+          activities,
+          checklist,
+        )
+        const open = result.reduce((n, c) => n + c.notCovered.length, 0)
+        return dataResult(
+          result.length
+            ? `${result.length} checklists, ${open} items not covered.`
+            : 'No matching checklists.',
+          { camp: campLabel(camp), checklists: result },
         )
       }),
   )

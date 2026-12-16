@@ -3,6 +3,7 @@ import { findIncomplete } from '../../src/reports/incomplete.js'
 import { findConflicts } from '../../src/reports/conflicts.js'
 import { dayResponsibles } from '../../src/reports/days.js'
 import { materialSummary } from '../../src/reports/material.js'
+import { checklistCoverage } from '../../src/reports/checklists.js'
 import { searchActivities, type SearchEntry } from '../../src/reports/search.js'
 import { dailySchedule } from '../../src/reports/schedule.js'
 import type { Day, MaterialItem } from '../../src/client/types.js'
@@ -27,6 +28,7 @@ const act = (
   })),
   responsible: [],
   root: undefined,
+  iri: undefined,
 })
 
 const activities = [
@@ -461,5 +463,51 @@ describe('searchActivities', () => {
     expect(searchActivities(many, 'spiel', 2)).toMatchObject({ total: 5 })
     expect(searchActivities(many, 'spiel', 2).hits).toHaveLength(2)
     expect(searchActivities(entries, '  ')).toEqual({ total: 0, hits: [] })
+  })
+})
+
+describe('checklistCoverage', () => {
+  const list = { id: 'l1', name: 'Ziele', _links: { self: { href: '/l/1' } } } as never
+  const item = (id: string, text: string, pos: number, nodes: string[], parent?: string) =>
+    ({
+      id,
+      text,
+      position: pos,
+      _links: {
+        self: { href: `/i/${id}` },
+        checklist: { href: '/l/1' },
+        parent: parent ? { href: `/i/${parent}` } : null,
+        children: [],
+        checklistNodes: nodes.map((href) => ({ href })),
+      },
+    }) as never
+  const node = (self: string, root: string) =>
+    ({ id: self, _links: { self: { href: self }, root: { href: root } } }) as never
+
+  it('lists covering activities and uncovered items', () => {
+    const a = {
+      ...act('Erste Hilfe', ['LS', 'Sport'], [['2027-07-12 09:00', '2027-07-12 10:00']]),
+      root: '/r/1',
+      iri: '/a/1',
+    }
+    const result = checklistCoverage(
+      [list],
+      [item('x', 'Teamarbeit', 1, ['/n/1']), item('y', 'Recht', 2, [])],
+      [node('/n/1', '/r/1')],
+      [a],
+    )
+    expect(result).toEqual([
+      {
+        checklist: 'Ziele',
+        covered: [
+          { item: 'Teamarbeit', activities: [{ title: 'Erste Hilfe', start: '2027-07-12 09:00' }] },
+        ],
+        notCovered: ['Recht'],
+      },
+    ])
+  })
+
+  it('filters by checklist name', () => {
+    expect(checklistCoverage([list], [], [], [], 'zzz')).toEqual([])
   })
 })

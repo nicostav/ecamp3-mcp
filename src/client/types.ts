@@ -112,3 +112,26 @@ export interface CampCollaboration extends HalResource {
   inviteEmail: string | null
   abbreviation: string | null
 }
+
+export interface Checklist extends HalResource {
+  id: string
+  name: string
+}
+
+/** Links `checklist`, `parent` and `checklistNodes` (the content nodes the item is ticked in). */
+export interface ChecklistItem extends HalResource {
+  id: string
+  text: string
+}
+
+/**
+ * A comment on an activity. Links `activity`, `author` (a camp collaboration) and `parent` (set on
+ * replies); `resolvedAt` is set when it was marked as resolved.
+ */
+export interface Comment extends HalResource {
+  id: string
+  textHtml: string
+  authorDisplayName: string | null
+  createTime: string
+  resolvedAt: string | null
+}

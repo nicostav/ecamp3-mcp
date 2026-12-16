@@ -218,4 +218,11 @@ describe('MCP server (live)', () => {
     const none = await call('search_activities', { query: 'zzzqqq' })
     expect(none.out).toContain('No matching activities')
   }, 60_000)
+
+  it('get_checklist_coverage and checklist content in get_activity', async () => {
+    const r = await call('get_checklist_coverage', { camp: 'Basiskurs Wolfsstufe 2025' })
+    expect(r.isError).toBe(false)
+    expect(r.out).toContain('Ausbildungsziele')
+    expect(r.out).not.toContain('"id"')
+  }, 60_000)
 })

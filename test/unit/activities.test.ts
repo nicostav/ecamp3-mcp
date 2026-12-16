@@ -239,6 +239,7 @@ const campRoutes = (): Record<string, Handler> => ({
     ]),
   '/api/activities': () => collection(activities),
   '/api/categories': () => collection(categories),
+  '/api/comments': () => collection([]),
   '/api/camp_collaborations': () =>
     collection([
       ...collaborations,
@@ -343,5 +344,95 @@ describe('activity tools', () => {
     })
     expect(result.isError).toBe(true)
     expect(text(result)).toContain('"Geländespiel (2027-07-12 09:30)"')
+  })
+
+  it('get_activity shows checklist items and the comments of the activity', async () => {
+    const root = '/api/content_node/column_layouts/root-a1'
+    const block = '/api/content_node/checklist_nodes/cl1'
+    const { client, requests } = await connect({
+      ...campRoutes(),
+      '/api/content_nodes': () =>
+        collection([
+          {
+            id: 'r',
+            contentTypeName: 'ColumnLayout',
+            slot: null,
+            position: 0,
+            instanceName: null,
+            data: { columns: [{ slot: '1' }] },
+            _links: { self: { href: root } },
+          },
+          {
+            id: 'cl1',
+            contentTypeName: 'Checklist',
+            slot: '1',
+            position: 0,
+            instanceName: null,
+            data: null,
+            _links: { self: { href: block }, parent: { href: root } },
+          },
+        ]),
+      '/api/checklists': () =>
+        collection([{ id: 'l1', name: 'Ziele', _links: { self: { href: '/api/checklists/l1' } } }]),
+      '/api/checklist_items': () =>
+        collection([
+          {
+            id: 'i1',
+            text: 'Teamarbeit',
+            position: 0,
+            _links: {
+              checklist: { href: '/api/checklists/l1' },
+              checklistNodes: [{ href: block }],
+            },
+          },
+        ]),
+      '/api/comments': (url) => {
+        expect(url.searchParams.get('activity')).toBe('/api/activities/a1')
+        return collection([
+          {
+            id: 'c2',
+            textHtml: '<p>Reply</p>',
+            authorDisplayName: null,
+            createTime: '2026-07-31T10:00:00+00:00',
+            resolvedAt: null,
+            _links: {
+              self: { href: '/api/comments/c2' },
+              parent: { href: '/api/comments/c1' },
+              author: { href: '/api/camp_collaborations/p2' },
+            },
+          },
+          {
+            id: 'c1',
+            textHtml: '<p>Bring <strong>ropes</strong></p>',
+            authorDisplayName: null,
+            createTime: '2026-07-30T09:15:00+00:00',
+            resolvedAt: '2026-07-31T11:00:00+00:00',
+            _links: {
+              self: { href: '/api/comments/c1' },
+              parent: null,
+              author: { href: '/api/camp_collaborations/p1' },
+            },
+          },
+        ])
+      },
+    })
+    const result = await client.callTool({
+      name: 'get_activity',
+      arguments: { camp: 'Sola 2025', activity: 'Geländespiel' },
+    })
+    expect(result.isError).toBeFalsy()
+    const json = jsonOf(text(result))
+    expect(json.content).toBe('**Checklist: Ziele**\n- Teamarbeit')
+    expect(json.contentNotShown).toBeUndefined()
+    expect(json.comments).toEqual([
+      {
+        author: 'Luke Skywalker',
+        date: '2026-07-30 09:15',
+        text: 'Bring **ropes**',
+        resolved: true,
+        replies: [{ author: 'Bruce Wayne', date: '2026-07-31 10:00', text: 'Reply' }],
+      },
+    ])
+    expect(requests.filter((r) => r.pathname === '/api/checklist_items')).toHaveLength(1)
   })
 })

@@ -73,13 +73,13 @@ Times are shown as eCamp returns them, without converting the time zone.
 
 One activity with its content.
 
-|              |                                                                                                                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Input        | `camp` (string), `activity` (string): the title, or `Title (YYYY-MM-DD HH:mm)` when several activities share a title                                                                        |
-| Output       | the fields of `list_activities` plus `content` (Markdown) and `contentNotShown` (content types that are not rendered)                                                                       |
-| Requests     | 6 (camps, periods, activities, categories, collaborations, content nodes), plus 1 for material list names when the activity has material                                                    |
-| Content      | texts (headed by their type, e.g. `Notes`), storyboards (time, program, responsible), checked options of selections and material (quantity, unit, article, list). Empty content is left out |
-| Not rendered | checklists and other content types; their names are listed in `contentNotShown`                                                                                                             |
+|              |                                                                                                                                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Input        | `camp` (string), `activity` (string): the title, or `Title (YYYY-MM-DD HH:mm)` when several activities share a title                                                                                                 |
+| Output       | the fields of `list_activities` plus `content` (Markdown), `contentNotShown` (content types that are not rendered) and `comments` (threads, oldest first, with author, date, text, `resolved` and `replies`)         |
+| Requests     | 6 (camps, periods, activities, categories, collaborations, content nodes), plus 1 for the comments, 1 for material list names when the activity has material, and 2 for the checklists when it has a checklist block |
+| Content      | texts (headed by their type, e.g. `Notes`), storyboards (time, program, responsible), checked options of selections and material (quantity, unit, article, list). Empty content is left out                          |
+| Not rendered | other content types; their names are listed in `contentNotShown`                                                                                                                                                     |
 
 Title matching is case-insensitive; a title contained in exactly one activity also matches. Unknown or ambiguous titles return an error that lists the activities with their start times.
 
@@ -182,3 +182,15 @@ Free-text search over activities, to find programme of this or earlier camps.
 | Requests | 2 (camps, periods) plus 4 per camp (activities, categories, collaborations, content)                                                                  |
 
 All words of the query must occur, each as part of a word, case-insensitive; a phrase in quotes stays together. The search covers titles, locations and the rendered content (texts, storyboards, selections, material). Activities whose title matches come first, then those whose location matches. With many camps the request limit of one tool call (200) applies; name a camp then. The full content of a match is available from `get_activity`.
+
+### `get_checklist_coverage`
+
+Which items of the camp checklists are ticked in which activities.
+
+|          |                                                                                                |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| Input    | `camp` (string), `checklist` (string, optional: part of a checklist name)                      |
+| Output   | per checklist: `covered` (item with its activities) and `notCovered` (items no activity ticks) |
+| Requests | 2 (camps, periods) plus 6 (activities, categories, collaborations, checklists, items, content) |
+
+Items that only group other items are left out; sub-items are named with their parents.
