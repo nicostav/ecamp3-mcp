@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
 ### Added
 
 - Setting "Confirm every change" (`ECAMP_CONFIRM_WRITES`, in the install form): when on, every write shows a summary and waits for confirmation.
