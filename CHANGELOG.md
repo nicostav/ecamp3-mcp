@@ -5,6 +5,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Setting "Confirm every change" (`ECAMP_CONFIRM_WRITES`, in the install form): when on, every write shows a summary and waits for confirmation.
+
+### Changed
+
+- Writes no longer ask for confirmation by default. Only `remove_responsible` and `invite_member` always ask; set `ECAMP_CONFIRM_WRITES=true` for the previous behaviour.
+
+### Fixed
+
+- An empty optional field of the install form (such as allowed camps) no longer reaches the server as the placeholder text `${user_config.…}`, which blocked every write.
+
 ## [0.1.1] - 2026-12-16
 
 ### Fixed

@@ -4,7 +4,7 @@
   "display_name": "eCamp",
   "version": "0.0.0",
   "description": "Plan camps with eCamp: create camps and activities, fill them with content and get reports.",
-  "long_description": "Unofficial extension for eCamp v3 (not developed or endorsed by the eCamp team). It signs in with your eCamp e-mail address and password and lets the assistant read your camps, create camps and activities, fill them with content, and compute reports such as programme hours per category or the activities per person. Changes are only written after you confirm a summary.",
+  "long_description": "Unofficial extension for eCamp v3 (not developed or endorsed by the eCamp team). It signs in with your eCamp e-mail address and password and lets the assistant read your camps, create camps and activities, fill them with content, and compute reports such as programme hours per category or the activities per person. Removing a person from an activity and sending invitations always ask you first; for all other changes you can choose to confirm a summary each time.",
   "author": {
     "name": "nicostav"
   },
@@ -25,6 +25,7 @@
         "ECAMP_EMAIL": "${user_config.email}",
         "ECAMP_PASSWORD": "${user_config.password}",
         "ECAMP_READ_ONLY": "${user_config.read_only}",
+        "ECAMP_CONFIRM_WRITES": "${user_config.confirm_writes}",
         "ECAMP_ALLOWED_CAMPS": "${user_config.allowed_camps}"
       }
     }
@@ -208,6 +209,13 @@
       "type": "boolean",
       "title": "Read only",
       "description": "Only read camps and create reports; never change anything",
+      "required": false,
+      "default": false
+    },
+    "confirm_writes": {
+      "type": "boolean",
+      "title": "Confirm every change",
+      "description": "Show a summary and ask for your confirmation before every change. When off, changes are written right away; removing a person from an activity and sending an invitation always ask first.",
       "required": false,
       "default": false
     },

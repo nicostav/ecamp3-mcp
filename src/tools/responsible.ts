@@ -18,8 +18,7 @@ export function registerResponsibleTools(server: McpServer, ctx: ToolContext): v
         'already are. Use it when the user wants to give an activity to a person or add a ' +
         'person to it. The person is given by name or e-mail address; "me" means the user themselves. Call it right away: it ' +
         'asks the user for the camp, the activity and the person when missing, so do not ask ' +
-        'in the chat beforehand. Pass only what the user said. Nothing is changed until the ' +
-        'user has confirmed the summary shown.',
+        'in the chat beforehand. Pass only what the user said.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2027"'),
         activity: z.string().optional().describe('Title of the activity'),
@@ -88,7 +87,14 @@ export function registerResponsibleTools(server: McpServer, ctx: ToolContext): v
             ? [`Already responsible: ${activity.responsible.join(', ')}`]
             : []),
         ].join('\n')
-        const stop = await confirmWrite(server, summary, 'Make responsible', confirm, words)
+        const stop = await confirmWrite(
+          server,
+          ctx.config,
+          summary,
+          'Make responsible',
+          confirm,
+          words,
+        )
         if (stop) return stop
 
         await ctx.client.post<ActivityResponsible>('/activity_responsibles', {
@@ -176,7 +182,15 @@ export function registerResponsibleTools(server: McpServer, ctx: ToolContext): v
           '',
           `Remove responsible: ${entry.name}`,
         ].join('\n')
-        const stop = await confirmWrite(server, summary, 'Remove the person', confirm, words)
+        const stop = await confirmWrite(
+          server,
+          ctx.config,
+          summary,
+          'Remove the person',
+          confirm,
+          words,
+          true,
+        )
         if (stop) return stop
 
         await ctx.client.delete(`/activity_responsibles/${entry.id}`, { camp: camp.id })

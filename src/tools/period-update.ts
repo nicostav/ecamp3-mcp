@@ -5,6 +5,7 @@ import type { Period, ScheduleEntry } from '../client/types.js'
 import { daysBetween } from './activities.js'
 import { euDate, isoDate, problems } from './admin.js'
 import { ask, canAsk, type Question } from './ask.js'
+import { needsConfirmation } from './flow.js'
 import { loadCamps } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
 import { dataResult, inputError, runTool, textResult, type ToolContext } from './result.js'
@@ -107,8 +108,7 @@ export function registerPeriodUpdateTool(server: McpServer, ctx: ToolContext): v
         'said. When the user names something to change but gives no new value, list it in ' +
         'askFor: the user is then asked in a form, together with the camp and period when ' +
         'those are missing. If activities are scheduled and the first day changes, the user ' +
-        'decides whether they move along. Nothing is changed until the user has confirmed ' +
-        'the changes shown.',
+        'decides whether they move along.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2027"'),
         period: z
@@ -297,26 +297,31 @@ export function registerPeriodUpdateTool(server: McpServer, ctx: ToolContext): v
               ]
             : []),
         ].join('\n')
-        const reply = await ask(server, summary, {
-          confirm: { type: 'boolean', title: 'Save the changes' },
-          ...(decide
-            ? {
-                moveProgramme: {
-                  type: 'boolean',
-                  title: 'Move the activities along with the first day',
-                },
-              }
-            : {}),
-        })
+        // Without confirmation only the question whether the programme moves is still asked.
+        const confirming = needsConfirmation(ctx.config)
+        const reply =
+          confirming || decide
+            ? await ask(server, confirming ? summary : campLabel(camp), {
+                ...(confirming ? { confirm: { type: 'boolean', title: 'Save the changes' } } : {}),
+                ...(decide
+                  ? {
+                      moveProgramme: {
+                        type: 'boolean',
+                        title: 'Move the activities along with the first day',
+                      },
+                    }
+                  : {}),
+              })
+            : undefined
         if (reply) {
-          if (!reply.accepted || reply.answers.confirm !== true) {
+          if (!reply.accepted || (confirming && reply.answers.confirm !== true)) {
             return textResult('Cancelled. Nothing was changed.')
           }
           if (decide) {
             move = reply.answers.moveProgramme === true
             if (!fits(move)) return outside()
           }
-        } else if (confirm !== true) {
+        } else if (confirming && confirm !== true) {
           return textResult(
             `Not changed yet.\n${summary}\nShow this to the user. If they agree, repeat the request with confirm set to true.`,
           )

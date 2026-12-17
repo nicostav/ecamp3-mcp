@@ -12,6 +12,8 @@ export interface Config {
   /** Prefix of the JWT cookies, e.g. `localhost_` locally. Taken from the host when unset. */
   cookiePrefix: string
   readOnly: boolean
+  /** Ask the user to confirm every write. Deletes and invitations are always confirmed. */
+  confirmWrites: boolean
   /** Empty means no restriction. */
   allowedCamps: string[]
 }
@@ -24,11 +26,19 @@ export class ConfigError extends Error {
   }
 }
 
-// Empty strings count as unset so `VAR=` in an env file behaves like a missing variable.
-const optional = z.preprocess((v) => (v === '' ? undefined : v), z.string().optional())
+// Empty strings count as unset so `VAR=` in an env file behaves like a missing variable. So does
+// a placeholder such as `${user_config.allowed_camps}`: the desktop app passes it on unchanged
+// when the user left an optional field of the install form empty.
+const unset = (v: unknown): unknown =>
+  v === '' || (typeof v === 'string' && /^\$\{user_config\.[^}]*\}$/.test(v.trim())) ? undefined : v
+
+const optional = z.preprocess(unset, z.string().optional())
 
 const booleanFlag = z.preprocess(
-  (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
+  (v) => {
+    const value = unset(v)
+    return typeof value === 'string' ? value.trim().toLowerCase() : value
+  },
   z.enum(['true', 'false']).default('false'),
 )
 
@@ -40,6 +50,7 @@ const envSchema = z.object({
   ECAMP_JWT_S: optional,
   ECAMP_COOKIE_PREFIX: optional,
   ECAMP_READ_ONLY: booleanFlag,
+  ECAMP_CONFIRM_WRITES: booleanFlag,
   ECAMP_ALLOWED_CAMPS: optional,
 })
 
@@ -96,6 +107,7 @@ export function parseConfig(env: Record<string, string | undefined>): Config {
     auth: parseAuth(e),
     cookiePrefix: e.ECAMP_COOKIE_PREFIX ?? cookiePrefixFor(apiUrl),
     readOnly: e.ECAMP_READ_ONLY === 'true',
+    confirmWrites: e.ECAMP_CONFIRM_WRITES === 'true',
     allowedCamps: (e.ECAMP_ALLOWED_CAMPS ?? '')
       .split(',')
       .map((s) => s.trim())

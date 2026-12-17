@@ -57,7 +57,7 @@ afterEach(async () => {
   open = undefined
 })
 
-async function connect() {
+async function connect(confirmWrites = true) {
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = []
   const fetchStub: typeof fetch = async (input, init) => {
     const url = new URL(String(input))
@@ -94,6 +94,7 @@ async function connect() {
   }
   const config = parseConfig({
     ECAMP_API_URL: 'http://localhost:3000/api',
+    ECAMP_CONFIRM_WRITES: String(confirmWrites),
     ECAMP_JWT_HP: token({ user: '/api/users/u1' }),
     ECAMP_JWT_S: 's',
     ECAMP_COOKIE_PREFIX: 'localhost_',
@@ -127,6 +128,17 @@ describe('invite_member', () => {
       path: '/api/camp_collaborations',
       body: { camp: '/api/camps/c1', inviteEmail: 'new@example.com', role: 'manager' },
     })
+  })
+
+  it('still asks for confirmation when confirmation is off', async () => {
+    const { call, writes } = await connect(false)
+    const preview = await call('invite_member', {
+      camp: 'Sola 2027',
+      email: 'new@example.com',
+      role: 'guest',
+    })
+    expect(preview.text).toContain('Not invited yet.')
+    expect(writes).toHaveLength(0)
   })
 
   it('asks for missing details, refuses bad input and people already in', async () => {

@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { LookupError } from '../client/errors.js'
 import type { ProgressLabel } from '../client/types.js'
 import { ask, type Question } from './ask.js'
+import type { Config } from '../config.js'
+import { needsConfirmation } from './flow.js'
 import { loadCamps } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
 import { dataResult, inputError, runTool, textResult, type ToolContext } from './result.js'
@@ -39,11 +41,13 @@ export const titleProblems = (title: string | undefined): string[] =>
 
 const confirmation = async (
   server: McpServer,
+  config: Config,
   summary: string,
   button: string,
   confirm: boolean | undefined,
   nothing: string,
 ): Promise<string | undefined> => {
+  if (!needsConfirmation(config)) return undefined
   const reply = await ask(server, summary, { confirm: { type: 'boolean', title: button } })
   if (reply) {
     return !reply.accepted || reply.answers.confirm !== true ? nothing : undefined
@@ -69,8 +73,7 @@ export function registerStateTools(server: McpServer, ctx: ToolContext): void {
         'to an existing camp. It is added after the existing states. Use it when the user wants ' +
         'a new state for activities; do not use it to rename one. Call it right away: it asks ' +
         'the user for the camp and the name when missing, so do not ask in the chat beforehand. ' +
-        'Pass only what the user has said. Nothing is added until the user has confirmed the ' +
-        'summary shown.',
+        'Pass only what the user has said.',
       inputSchema: {
         camp,
         stateName: z.string().optional().describe('Name of the state, at most 32 characters'),
@@ -143,6 +146,7 @@ export function registerStateTools(server: McpServer, ctx: ToolContext): void {
         ].join('\n')
         const stop = await confirmation(
           server,
+          ctx.config,
           summary,
           'Add the state',
           confirm,
@@ -171,7 +175,7 @@ export function registerStateTools(server: McpServer, ctx: ToolContext): void {
         'of a camp. Use it when the user wants to change the name of a state; do not use it to ' +
         'add one. Call it right away: it asks the user for the camp, the state and the new ' +
         'name when missing, so do not ask in the chat beforehand. Pass only what the user ' +
-        'said. Nothing is changed until the user has confirmed the change shown.',
+        'said.',
       inputSchema: {
         camp,
         state: z.string().optional().describe('Current name of the state, e.g. "In planning"'),
@@ -259,6 +263,7 @@ export function registerStateTools(server: McpServer, ctx: ToolContext): void {
         )
         const stop = await confirmation(
           server,
+          ctx.config,
           summary,
           'Save the change',
           confirm,

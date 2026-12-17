@@ -69,6 +69,7 @@ All settings via environment variables:
 | `ECAMP_PASSWORD` | yes* | Password |
 | `ECAMP_COOKIE_PREFIX` | no | Prefix of the JWT cookies. Default: the host of the API URL with dots as underscores plus `_` (`localhost_`, `app_ecamp3_ch_`) |
 | `ECAMP_READ_ONLY` | no | `true` → no write tools are registered |
+| `ECAMP_CONFIRM_WRITES` | no | `true` → every write shows a summary and waits for confirmation. Default `false`; `remove_responsible` and `invite_member` always confirm |
 | `ECAMP_ALLOWED_CAMPS` | no | Comma-separated camp IDs; writes are only allowed to these camps |
 
 \* Alternative for SSO users: see §3.
@@ -164,7 +165,7 @@ Tools are **task-oriented**, not 1:1 endpoint wrappers.
 ### Rules
 - Camps are always given **by name**, never by ID (users do not know IDs). Resolve names with `tools/resolve.ts`; IDs stay internal and never appear in tool input or output.
 - Keep results and descriptions neutral: do not name other tools and do not add warnings; the code block already marks eCamp data as untrusted. The server `instructions` (`src/server.ts`) tell the model not to talk about tools or their names to the user.
-- **Write tools** take their details as optional input and ask for what is missing: with MCP elicitation (`tools/ask.ts`) when the client supports it, otherwise by answering with what to ask in the chat. They never write before the user has confirmed a summary: through a form, or by a repeated call with `confirm: true`. A form always decides, `confirm` in the input does not skip it. Write tools are only registered when `ECAMP_READ_ONLY` is off.
+- **Write tools** take their details as optional input and ask for what is missing: with MCP elicitation (`tools/ask.ts`) when the client supports it, otherwise by answering with what to ask in the chat. With `ECAMP_CONFIRM_WRITES=true` they never write before the user has confirmed a summary: through a form, or by a repeated call with `confirm: true`; a form always decides, `confirm` in the input does not skip it. By default writes happen right away. All confirmations go through `confirmWrite` in `tools/flow.ts`; deletes and invitations pass `always` so they ask whatever the setting. A new delete tool must do the same. Write tools are only registered when `ECAMP_READ_ONLY` is off.
 - Every tool is documented in `docs/tools.md`; update it in the same commit as the tool.
 - Every tool: precise `description` (when to use, when not), zod schema with field descriptions, examples for time values.
 - Times in the tool interface as ISO date + time (`2027-07-12T09:30`); convert to `startOffset`/`endOffset` internally.

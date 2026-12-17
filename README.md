@@ -14,7 +14,7 @@ If you sign in to eCamp with MiData or Google, set a password in your eCamp prof
 
 If eCamp is protected against automated access and answers with a refusal before sign-in, the operators of that eCamp have to allow this client (it identifies itself as `ecamp3-mcp/<version>`).
 
-Changes are only written after you have confirmed a summary. Build the file yourself with `npm run package`.
+Removing a person from an activity and sending an invitation always ask for confirmation. For every other change the install form has a "Confirm every change" switch (`ECAMP_CONFIRM_WRITES`, off by default): when on, a summary is shown first and the change is only written after you agree. Build the file yourself with `npm run package`.
 
 ## Usage with OpenCode
 

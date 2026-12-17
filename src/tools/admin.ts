@@ -6,6 +6,7 @@ import { daysBetween } from './activities.js'
 import { ask, canAsk, type Answers, type Question } from './ask.js'
 import { loadCamps } from './camps.js'
 import { campLabel } from './resolve.js'
+import { confirmWrite } from './flow.js'
 import { dataResult, inputError, runTool, textResult, type ToolContext } from './result.js'
 
 /** Name of the period when the user gives none. */
@@ -236,8 +237,7 @@ export function registerAdminTools(server: McpServer, ctx: ToolContext): void {
         'details at all: it asks the user for everything that is missing, so do not ask the ' +
         'user in the chat beforehand and do not look up templates first. Pass only what the ' +
         'user has said; leave out the rest, never guess. A template sets the categories of ' +
-        'the new camp; give its name, or "none". Nothing is created until the user has ' +
-        'confirmed the summary shown.',
+        'the new camp; give its name, or "none".',
       inputSchema: {
         title: z.string().optional().describe('Title, at most 32 characters, e.g. "Sola 2027"'),
         start: date.optional().describe('First day, e.g. "2027-07-12"'),
@@ -336,18 +336,11 @@ export function registerAdminTools(server: McpServer, ctx: ToolContext): void {
           template,
           camps.some((c) => normalize(c.title) === normalize(ready.title)),
         )
-        const reply = await ask(server, summary, {
-          confirm: { type: 'boolean', title: 'Create the camp' },
+        const stop = await confirmWrite(server, ctx.config, summary, 'Create the camp', confirm, {
+          cancelled: 'Cancelled. Nothing was created.',
+          notYet: 'Not created yet.',
         })
-        if (reply) {
-          if (!reply.accepted || reply.answers.confirm !== true) {
-            return textResult('Cancelled. Nothing was created.')
-          }
-        } else if (confirm !== true) {
-          return textResult(
-            `Not created yet.\n${summary}\nShow this to the user. If they agree, repeat the request with confirm set to true.`,
-          )
-        }
+        if (stop) return stop
 
         const { body } = await ctx.client.post<Camp>('/camps', {
           body: campPayload(ready, template ? ctx.hal.iris.toIri(`/camps/${template.id}`) : null),

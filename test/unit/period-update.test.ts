@@ -51,6 +51,7 @@ afterEach(async () => {
 
 async function connect(
   options: {
+    confirmWrites?: boolean
     entries?: { start: string; end: string }[]
     ask?: (message: string, properties: string[]) => { action: string; content?: object }
   } = {},
@@ -91,6 +92,7 @@ async function connect(
   }
   const config = parseConfig({
     ECAMP_API_URL: 'http://localhost:3000/api',
+    ECAMP_CONFIRM_WRITES: String(options.confirmWrites ?? true),
     ECAMP_JWT_HP: token({ user: '/api/users/u1' }),
     ECAMP_JWT_S: 's',
     ECAMP_COOKIE_PREFIX: 'localhost_',
@@ -182,6 +184,32 @@ describe('update_period', () => {
       end: '2027-07-26',
       moveScheduleEntries: true,
     })
+  })
+
+  it('without confirmation only asks whether the activities move along', async () => {
+    const { call, patches, asked } = await connect({
+      entries: [entry],
+      confirmWrites: false,
+      ask: () => ({ action: 'accept', content: { moveProgramme: false } }),
+    })
+    const done = await call({
+      camp: 'Sola 2027',
+      period: 'Hauptlager',
+      start: '2027-07-19',
+      end: '2027-07-26',
+    })
+    expect(asked[0]?.properties).toEqual(['moveProgramme'])
+    expect(done.isError).toBe(true) // the activities would end up outside the new days
+    expect(patches).toHaveLength(0)
+
+    const plain = await connect({ confirmWrites: false })
+    const renamed = await plain.call({
+      camp: 'Sola 2027',
+      period: 'Hauptlager',
+      periodName: 'Sommerlager',
+    })
+    expect(renamed.text).toContain('Period changed.')
+    expect(plain.patches).toHaveLength(1)
   })
 
   it('keeps the activities on their dates when told so, and refuses days that exclude them', async () => {

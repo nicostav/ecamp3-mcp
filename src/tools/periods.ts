@@ -6,6 +6,7 @@ import { euDate, isoDate, problems } from './admin.js'
 import { ask, type Question } from './ask.js'
 import { loadCamps, type CampInfo } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
+import { confirmWrite } from './flow.js'
 import { dataResult, inputError, runTool, textResult, type ToolContext } from './result.js'
 
 export interface PeriodDraft {
@@ -68,8 +69,7 @@ export function registerPeriodTools(server: McpServer, ctx: ToolContext): void {
         'a second week. Use it when the user wants more days in a camp; do not use it to ' +
         'create a camp or to change an existing period. Call it right away: it asks the user ' +
         'for the camp and for every detail that is missing, so do not ask in the chat ' +
-        'beforehand. Pass only what the user has said. Periods of a camp must not overlap. ' +
-        'Nothing is added until the user has confirmed the summary shown.',
+        'beforehand. Pass only what the user has said. Periods of a camp must not overlap.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2027"'),
         periodName: z
@@ -152,18 +152,11 @@ export function registerPeriodTools(server: McpServer, ctx: ToolContext): void {
         }
 
         const summary = describePeriod(campLabel(camp), ready, camp.periods.length)
-        const reply = await ask(server, summary, {
-          confirm: { type: 'boolean', title: 'Add the period' },
+        const stop = await confirmWrite(server, ctx.config, summary, 'Add the period', confirm, {
+          cancelled: 'Cancelled. Nothing was added.',
+          notYet: 'Not added yet.',
         })
-        if (reply) {
-          if (!reply.accepted || reply.answers.confirm !== true) {
-            return textResult('Cancelled. Nothing was added.')
-          }
-        } else if (confirm !== true) {
-          return textResult(
-            `Not added yet.\n${summary}\nShow this to the user. If they agree, repeat the request with confirm set to true.`,
-          )
-        }
+        if (stop) return stop
 
         const { body } = await ctx.client.post<Period>('/periods', {
           body: {
