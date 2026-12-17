@@ -67,8 +67,7 @@ export function registerActivityWriteTools(server: McpServer, ctx: ToolContext):
         'programme; do not use it to change an existing activity. Call it right away: it asks ' +
         'the user for the camp and for every detail that is missing, so do not ask in the ' +
         'chat beforehand. Pass only what the user has said. The content of the activity is ' +
-        'taken over from its category. Nothing is created until the user has confirmed the ' +
-        'summary shown.',
+        'taken over from its category.',
       inputSchema: {
         camp: campField,
         title: z.string().optional().describe('Title, at most 32 characters, e.g. "Geländespiel"'),
@@ -179,7 +178,14 @@ export function registerActivityWriteTools(server: McpServer, ctx: ToolContext):
           ...(location ? [`Location: ${location}`] : []),
           ...(state ? [`State: ${state.title}`] : []),
         ].join('\n')
-        const stop = await confirmWrite(server, summary, 'Create the activity', confirm, words)
+        const stop = await confirmWrite(
+          server,
+          ctx.config,
+          summary,
+          'Create the activity',
+          confirm,
+          words,
+        )
         if (stop) return stop
 
         const { body } = await ctx.client.post<Activity>('/activities', {
@@ -218,8 +224,7 @@ export function registerActivityWriteTools(server: McpServer, ctx: ToolContext):
         'set its progress; do not use it to change its times or content. Call it right away: ' +
         'it asks the user for the camp and the activity when missing. Pass only what the user ' +
         'said. When the user names something to change but gives no new value, list it in ' +
-        'askFor: the user is then asked in a form. An empty location clears it. Nothing is ' +
-        'changed until the user has confirmed the changes shown.',
+        'askFor: the user is then asked in a form. An empty location clears it.',
       inputSchema: {
         camp: campField,
         activity: z.string().optional().describe('Title of the activity'),
@@ -357,7 +362,14 @@ export function registerActivityWriteTools(server: McpServer, ctx: ToolContext):
           '',
           ...changes,
         ].join('\n')
-        const stop = await confirmWrite(server, summary, 'Save the changes', confirm, words)
+        const stop = await confirmWrite(
+          server,
+          ctx.config,
+          summary,
+          'Save the changes',
+          confirm,
+          words,
+        )
         if (stop) return stop
 
         const { body } = await ctx.client.patch<Activity>(`/activities/${activity.id}`, {
@@ -388,7 +400,7 @@ export function registerActivityWriteTools(server: McpServer, ctx: ToolContext):
         'when the user wants an activity to also take place at another time, or wants to move ' +
         'it; do not use it to create an activity. Call it right away: it asks the user for the ' +
         'camp, the activity, whether to add or move, and the new time when missing. Pass only ' +
-        'what the user said. Nothing is changed until the user has confirmed the summary shown.',
+        'what the user said.',
       inputSchema: {
         camp: campField,
         activity: z.string().optional().describe('Title of the activity'),
@@ -511,6 +523,7 @@ export function registerActivityWriteTools(server: McpServer, ctx: ToolContext):
         ].join('\n')
         const stop = await confirmWrite(
           server,
+          ctx.config,
           summary,
           entry ? 'Move the time slot' : 'Add the time slot',
           confirm,

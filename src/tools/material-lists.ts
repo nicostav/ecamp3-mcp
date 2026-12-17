@@ -72,8 +72,7 @@ export function registerMaterialListTools(server: McpServer, ctx: ToolContext): 
         '"Baumarkt" or "Lebensmittel") to an existing camp. Use it when the user wants a new ' +
         'list for material; do not use it to add an item to a list. Call it right away: it ' +
         'asks the user for the camp and the name when missing, so do not ask in the chat ' +
-        'beforehand. Pass only what the user has said. Nothing is added until the user has ' +
-        'confirmed the summary shown.',
+        'beforehand. Pass only what the user has said.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2027"'),
         name: z.string().optional().describe('Name of the list, at most 32 characters'),
@@ -135,7 +134,7 @@ export function registerMaterialListTools(server: McpServer, ctx: ToolContext): 
           `List: ${name}`,
           ...(names.length ? [`Existing lists: ${names.join(', ')}`] : []),
         ].join('\n')
-        const stop = await confirmWrite(server, summary, 'Add the list', confirm, words)
+        const stop = await confirmWrite(server, ctx.config, summary, 'Add the list', confirm, words)
         if (stop) return stop
 
         await ctx.client.post<MaterialList>('/material_lists', {
@@ -159,7 +158,7 @@ export function registerMaterialListTools(server: McpServer, ctx: ToolContext): 
         'wants another name for an existing list; do not use it to add a list. The list is ' +
         'given by its name. Call it right away: it asks the user for the camp, the list and ' +
         'the new name when missing, so do not ask in the chat beforehand. Pass only what the ' +
-        'user said. Nothing is changed until the user has confirmed the summary shown.',
+        'user said.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2027"'),
         list: z.string().optional().describe('Current name of the list'),
@@ -232,7 +231,14 @@ export function registerMaterialListTools(server: McpServer, ctx: ToolContext): 
           return inputError(`The camp already has a list called ${JSON.stringify(name)}.`)
         }
         const summary = [`Camp: ${campLabel(camp)}`, '', `Name: ${list.name} → ${name}`].join('\n')
-        const stop = await confirmWrite(server, summary, 'Save the name', confirm, words)
+        const stop = await confirmWrite(
+          server,
+          ctx.config,
+          summary,
+          'Save the name',
+          confirm,
+          words,
+        )
         if (stop) return stop
 
         await ctx.client.patch(`/material_lists/${list.id}`, { body: { name }, camp: camp.id })

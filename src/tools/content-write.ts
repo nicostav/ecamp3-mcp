@@ -159,8 +159,7 @@ export function registerContentWriteTools(server: McpServer, ctx: ToolContext): 
         'yet; to change an existing block use the tool that edits text blocks. Text may use ' +
         'Markdown: **bold**, *italic*, lists and paragraphs. Call it right away: it asks the ' +
         'user for the camp, the activity and the text when missing, so do not ask in the chat ' +
-        'beforehand. Pass only what the user said. Nothing is written until the user has ' +
-        'confirmed the summary shown.',
+        'beforehand. Pass only what the user said.',
       inputSchema: {
         camp: campField,
         activity: activityField,
@@ -198,7 +197,7 @@ export function registerContentWriteTools(server: McpServer, ctx: ToolContext): 
           '',
           clip(body, 600),
         ].join('\n')
-        const stop = await confirmWrite(server, summary, 'Add the text', confirm, words)
+        const stop = await confirmWrite(server, ctx.config, summary, 'Add the text', confirm, words)
         if (stop) return stop
 
         const { body: created } = await ctx.client.post<ContentNode>('/content_node/single_texts', {
@@ -235,7 +234,7 @@ export function registerContentWriteTools(server: McpServer, ctx: ToolContext): 
         'write into, correct or add to a text block that already exists. Text may use ' +
         'Markdown. Call it right away: it asks the user for the camp, the activity, the block ' +
         'and the text when missing, so do not ask in the chat beforehand. Pass only what the ' +
-        'user said. Nothing is changed until the user has confirmed the summary shown.',
+        'user said.',
       inputSchema: {
         camp: campField,
         activity: activityField,
@@ -302,7 +301,14 @@ export function registerContentWriteTools(server: McpServer, ctx: ToolContext): 
           ...(old ? [`Before: ${clip(old)}`] : []),
           `${mode === 'append' ? 'Added' : 'After'}: ${clip(body, 600)}`,
         ].join('\n')
-        const stop = await confirmWrite(server, summary, 'Save the text', confirm, words)
+        const stop = await confirmWrite(
+          server,
+          ctx.config,
+          summary,
+          'Save the text',
+          confirm,
+          words,
+        )
         if (stop) return stop
 
         await ctx.client.patch(`/content_node/single_texts/${section.node.id}`, {
@@ -334,7 +340,7 @@ export function registerContentWriteTools(server: McpServer, ctx: ToolContext): 
         'responsible (free text). Call it right away: it asks the user for the camp, the ' +
         'activity and missing details, so do not ask in the chat beforehand. Pass only what ' +
         'the user said. When the user wants to change a detail but gave no new value, list it ' +
-        'in askFor. Nothing is changed until the user has confirmed the summary shown.',
+        'in askFor.',
       inputSchema: {
         camp: campField,
         activity: activityField,
@@ -466,6 +472,7 @@ export function registerContentWriteTools(server: McpServer, ctx: ToolContext): 
         ].join('\n')
         const stop = await confirmWrite(
           server,
+          ctx.config,
           summary,
           target && !isEmptyRow(target) ? 'Save the row' : 'Add the row',
           confirm,
@@ -531,8 +538,7 @@ export function registerContentWriteTools(server: McpServer, ctx: ToolContext): 
         'into one of the camp\'s material lists (e.g. "Baumarkt"). Use it when the user says ' +
         'what an activity needs. Call it right away: it asks the user for the camp, the ' +
         'activity, the article and the list when missing, so do not ask in the chat ' +
-        'beforehand. Pass only what the user said. Nothing is added until the user has ' +
-        'confirmed the summary shown.',
+        'beforehand. Pass only what the user said.',
       inputSchema: {
         camp: campField,
         activity: activityField,
@@ -619,7 +625,7 @@ export function registerContentWriteTools(server: McpServer, ctx: ToolContext): 
           `Item: ${[amount, article].filter(Boolean).join(' ')}`,
           ...(existing ? [] : ['A material block is added to the activity.']),
         ].join('\n')
-        const stop = await confirmWrite(server, summary, 'Add the item', confirm, words)
+        const stop = await confirmWrite(server, ctx.config, summary, 'Add the item', confirm, words)
         if (stop) return stop
 
         let nodeIri = existing ? linkHref(existing, 'self') : undefined

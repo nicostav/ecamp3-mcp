@@ -87,6 +87,7 @@ async function connect(
   }
   const config = parseConfig({
     ECAMP_API_URL: 'http://localhost:3000/api',
+    ECAMP_CONFIRM_WRITES: 'true',
     ECAMP_JWT_HP: token({ user: '/api/users/u1' }),
     ECAMP_JWT_S: 's',
     ECAMP_COOKIE_PREFIX: 'localhost_',

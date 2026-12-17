@@ -34,7 +34,7 @@ afterEach(async () => {
   open = undefined
 })
 
-async function connect() {
+async function connect(confirmWrites = true) {
   const writes: { method: string; path: string; body: Record<string, unknown> }[] = []
   const fetchStub: typeof fetch = async (input, init) => {
     const url = new URL(String(input))
@@ -55,6 +55,7 @@ async function connect() {
   }
   const config = parseConfig({
     ECAMP_API_URL: 'http://localhost:3000/api',
+    ECAMP_CONFIRM_WRITES: String(confirmWrites),
     ECAMP_JWT_HP: token({ user: '/api/users/u1' }),
     ECAMP_JWT_S: 's',
     ECAMP_COOKIE_PREFIX: 'localhost_',
@@ -88,6 +89,13 @@ describe('add_activity_state', () => {
       path: '/api/activity_progress_labels',
       body: { camp: '/api/camps/c1', title: 'Checked', position: 2 },
     })
+  })
+
+  it('writes right away when confirmation is off', async () => {
+    const { call, writes } = await connect(false)
+    const done = await call('add_activity_state', { camp: 'Sola 2027', stateName: 'Checked' })
+    expect(done.text).toContain('State added.')
+    expect(writes).toHaveLength(1)
   })
 
   it('asks for the name in the chat and refuses a duplicate', async () => {

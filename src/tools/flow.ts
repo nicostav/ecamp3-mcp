@@ -1,5 +1,6 @@
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import type { Config } from '../config.js'
 import { ask, type Answers, type Question } from './ask.js'
 import type { CampInfo } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
@@ -56,17 +57,26 @@ export const campNeed = (camps: readonly CampInfo[]): Need =>
 export const pickedCamp = (answer: unknown, camps: readonly CampInfo[]): CampInfo | undefined =>
   typeof answer === 'string' ? resolveCamp(answer, camps) : undefined
 
+/** Whether a write needs the user's yes first: always when `always`, else only if configured. */
+export const needsConfirmation = (config: Config, always = false): boolean =>
+  always || config.confirmWrites
+
 /**
  * Ask for the final yes with the summary. Returns `undefined` when the user agreed (by the form,
- * or by `confirm` when forms are not supported), otherwise the result that ends the tool call.
+ * or by `confirm` when forms are not supported) or when no confirmation is needed (see
+ * `needsConfirmation`), otherwise the result that ends the tool call.
+ * `always` is for changes that must be confirmed whatever the setting (deletes, invitations).
  */
 export async function confirmWrite(
   server: McpServer,
+  config: Config,
   summary: string,
   button: string,
   confirm: boolean | undefined,
   words: Words,
+  always = false,
 ): Promise<CallToolResult | undefined> {
+  if (!needsConfirmation(config, always)) return undefined
   const reply = await ask(server, summary, { confirm: { type: 'boolean', title: button } })
   if (reply) {
     return !reply.accepted || reply.answers.confirm !== true

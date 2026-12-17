@@ -12,7 +12,7 @@ Reference of every tool the server registers. Update this file in the same commi
 - **Errors** are readable messages (validation, permission, not found, ambiguous name). Unexpected errors are not passed on to the model.
 - **Request cap:** at most 200 eCamp requests per tool call.
 - **Read-only tools** are marked as such. Write tools are only registered when `ECAMP_READ_ONLY` is off, and with `ECAMP_ALLOWED_CAMPS` set they refuse every write that is not to one of the listed camps (so they cannot create new camps).
-- **Missing input and confirmation:** write tools take every detail as optional and ask the user for what is missing. If the client can show forms (MCP elicitation), the user is asked in a form; otherwise the tool answers with what to ask in the chat and the model calls it again. Nothing is written before the user has confirmed a summary: through a form when possible, otherwise by calling again with `confirm` set to true.
+- **Missing input and confirmation:** write tools take every detail as optional and ask the user for what is missing. If the client can show forms (MCP elicitation), the user is asked in a form; otherwise the tool answers with what to ask in the chat and the model calls it again. With `ECAMP_CONFIRM_WRITES=true` nothing is written before the user has confirmed a summary: through a form when possible, otherwise by calling again with `confirm` set to true. By default (`false`) writes happen right away, without the summary and `confirm`. `remove_responsible` and `invite_member` ask for confirmation whatever the setting. Where a tool below says "after confirmation", this applies.
 
 ## Read tools
 

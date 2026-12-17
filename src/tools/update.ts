@@ -4,6 +4,7 @@ import type { Camp } from '../client/types.js'
 import { ask, type Question } from './ask.js'
 import { loadCamps } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
+import { confirmWrite } from './flow.js'
 import { dataResult, inputError, runTool, textResult, type ToolContext } from './result.js'
 
 /** The camp details `update_camp` can change: tool input name, eCamp field, label, maximum length. */
@@ -100,8 +101,7 @@ export function registerUpdateTools(server: McpServer, ctx: ToolContext): void {
         'a camp; do not use it to create one. Pass only the details the user wants to change, ' +
         'taken from what the user said. When the user names a detail but not its new value, ' +
         'list it in askFor instead of asking in the chat; the camp and the values are then ' +
-        'asked in one form. Nothing is changed until the user has confirmed the ' +
-        'changes shown.',
+        'asked in one form.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2025"'),
         title: detail('New title, at most 32 characters'),
@@ -220,18 +220,11 @@ export function registerUpdateTools(server: McpServer, ctx: ToolContext): void {
           clash ? 'Note: you already have a camp with this title.' : undefined,
         )
 
-        const reply = await ask(server, summary, {
-          confirm: { type: 'boolean', title: 'Save the changes' },
+        const stop = await confirmWrite(server, ctx.config, summary, 'Save the changes', confirm, {
+          cancelled: 'Cancelled. Nothing was changed.',
+          notYet: 'Not changed yet.',
         })
-        if (reply) {
-          if (!reply.accepted || reply.answers.confirm !== true) {
-            return textResult('Cancelled. Nothing was changed.')
-          }
-        } else if (confirm !== true) {
-          return textResult(
-            `Not changed yet.\n${summary}\nShow this to the user. If they agree, repeat the request with confirm set to true.`,
-          )
-        }
+        if (stop) return stop
 
         const { body } = await ctx.client.patch<Camp>(`/camps/${camp.id}`, {
           body: patchBody(changes),

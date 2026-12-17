@@ -4,6 +4,8 @@ import { embeddedOne, linkHref } from '../client/hal.js'
 import { LookupError } from '../client/errors.js'
 import type { CampCollaboration, Profile, User } from '../client/types.js'
 import { ask, type Question } from './ask.js'
+import type { Config } from '../config.js'
+import { needsConfirmation } from './flow.js'
 import { emailsByUser, loadCamps, roleName } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
 import { dataResult, inputError, runTool, textResult, type ToolContext } from './result.js'
@@ -97,11 +99,14 @@ export const loadMembers = async (ctx: ToolContext, campId: string): Promise<Mem
 
 const confirmed = async (
   server: McpServer,
+  config: Config,
   summary: string,
   button: string,
   confirm: boolean | undefined,
   verb: string,
+  always = false,
 ): Promise<string | undefined> => {
+  if (!needsConfirmation(config, always)) return undefined
   const reply = await ask(server, summary, { confirm: { type: 'boolean', title: button } })
   if (reply) {
     return !reply.accepted || reply.answers.confirm !== true
@@ -215,7 +220,15 @@ export function registerMemberTools(server: McpServer, ctx: ToolContext): void {
           '',
           'The person receives an invitation by e-mail.',
         ].join('\n')
-        const stop = await confirmed(server, summary, 'Send the invitation', confirm, 'invited')
+        const stop = await confirmed(
+          server,
+          ctx.config,
+          summary,
+          'Send the invitation',
+          confirm,
+          'invited',
+          true,
+        )
         if (stop) return textResult(stop.replace('Nothing was invited', 'Nobody was invited'))
 
         const { body } = await ctx.client.post<CampCollaboration>('/camp_collaborations', {
@@ -245,8 +258,7 @@ export function registerMemberTools(server: McpServer, ctx: ToolContext): void {
         'The member is given by name or e-mail address. Use it when the user wants to give a ' +
         'person more or fewer rights; do not use it to invite someone. Call it right away: it ' +
         'asks the user for the camp, the person and the role when missing, so do not ask in ' +
-        'the chat beforehand. Pass only what the user said. Nothing is changed until the user ' +
-        'has confirmed the change shown.',
+        'the chat beforehand. Pass only what the user said.',
       inputSchema: {
         camp,
         member: z.string().optional().describe('Name or e-mail address of the member'),
@@ -327,7 +339,14 @@ export function registerMemberTools(server: McpServer, ctx: ToolContext): void {
           '',
           `Role: ${member.role} → ${roleName(next)}`,
         ].join('\n')
-        const stop = await confirmed(server, summary, 'Save the change', confirm, 'changed')
+        const stop = await confirmed(
+          server,
+          ctx.config,
+          summary,
+          'Save the change',
+          confirm,
+          'changed',
+        )
         if (stop) return textResult(stop)
 
         const { body } = await ctx.client.patch<CampCollaboration>(

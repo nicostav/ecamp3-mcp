@@ -14,6 +14,7 @@ describe('parseConfig', () => {
       auth: { type: 'password', email: 'a@example.com', password: 'secret-password-123' },
       cookiePrefix: 'localhost_',
       readOnly: false,
+      confirmWrites: false,
       allowedCamps: [],
     })
   })
@@ -93,6 +94,26 @@ describe('parseConfig', () => {
     expect(parseConfig({ ...base, ECAMP_READ_ONLY: 'TRUE' }).readOnly).toBe(true)
     expect(parseConfig({ ...base, ECAMP_READ_ONLY: 'false' }).readOnly).toBe(false)
     expect(() => parseConfig({ ...base, ECAMP_READ_ONLY: 'yes' })).toThrow(ConfigError)
+  })
+
+  it('parses ECAMP_CONFIRM_WRITES, off by default, and rejects other values', () => {
+    expect(parseConfig(base).confirmWrites).toBe(false)
+    expect(parseConfig({ ...base, ECAMP_CONFIRM_WRITES: 'TRUE' }).confirmWrites).toBe(true)
+    expect(() => parseConfig({ ...base, ECAMP_CONFIRM_WRITES: 'yes' })).toThrow(ConfigError)
+  })
+
+  it('treats unfilled install form placeholders as unset', () => {
+    const c = parseConfig({
+      ...base,
+      ECAMP_READ_ONLY: '${user_config.read_only}',
+      ECAMP_CONFIRM_WRITES: '${user_config.confirm_writes}',
+      ECAMP_ALLOWED_CAMPS: '${user_config.allowed_camps}',
+      ECAMP_COOKIE_PREFIX: '${user_config.cookie_prefix}',
+    })
+    expect(c.readOnly).toBe(false)
+    expect(c.confirmWrites).toBe(false)
+    expect(c.allowedCamps).toEqual([])
+    expect(c.cookiePrefix).toBe('localhost_')
   })
 
   it('splits and trims ECAMP_ALLOWED_CAMPS', () => {

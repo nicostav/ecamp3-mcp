@@ -5,6 +5,7 @@ import type { Category } from '../client/types.js'
 import { ask, type Question } from './ask.js'
 import { loadCamps } from './camps.js'
 import { campLabel, resolveCamp } from './resolve.js'
+import { confirmWrite } from './flow.js'
 import { dataResult, inputError, runTool, textResult, type ToolContext } from './result.js'
 
 const normalize = (value: string): string => value.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -171,8 +172,7 @@ export function registerCategoryTools(server: McpServer, ctx: ToolContext): void
         'kind of activity in a camp; do not use it to change a category. Call it right away: ' +
         'it asks the user for the camp and for every detail that is missing, so do not ask in ' +
         'the chat beforehand. Pass only what the user has said. The numbering is numbers unless ' +
-        'the user says otherwise and is not asked. Nothing is added until the user has ' +
-        'confirmed the summary shown.',
+        'the user says otherwise and is not asked.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2027"'),
         ...inputs,
@@ -242,18 +242,11 @@ export function registerCategoryTools(server: McpServer, ctx: ToolContext): void
           `Colour: ${colorName(toHex(draft.color)!)}`,
           `Numbering: ${numbering}`,
         ].join('\n')
-        const reply = await ask(server, summary, {
-          confirm: { type: 'boolean', title: 'Add the category' },
+        const stop = await confirmWrite(server, ctx.config, summary, 'Add the category', confirm, {
+          cancelled: 'Cancelled. Nothing was added.',
+          notYet: 'Not added yet.',
         })
-        if (reply) {
-          if (!reply.accepted || reply.answers.confirm !== true) {
-            return textResult('Cancelled. Nothing was added.')
-          }
-        } else if (confirm !== true) {
-          return textResult(
-            `Not added yet.\n${summary}\nShow this to the user. If they agree, repeat the request with confirm set to true.`,
-          )
-        }
+        if (stop) return stop
 
         const { body } = await ctx.client.post<Category>('/categories', {
           body: {
@@ -280,7 +273,7 @@ export function registerCategoryTools(server: McpServer, ctx: ToolContext): void
         'not use it to add a category. Call it right away: it asks the user for the camp and ' +
         'category when missing. Pass only what the user said. When the user names something ' +
         'to change but gives no new value, list it in askFor: the user is then asked in a ' +
-        'form. Nothing is changed until the user has confirmed the changes shown.',
+        'form.',
       inputSchema: {
         camp: z.string().optional().describe('Name or title of the camp, e.g. "Sola 2027"'),
         category: z
@@ -412,18 +405,11 @@ export function registerCategoryTools(server: McpServer, ctx: ToolContext): void
           '',
           ...changes,
         ].join('\n')
-        const reply = await ask(server, summary, {
-          confirm: { type: 'boolean', title: 'Save the changes' },
+        const stop = await confirmWrite(server, ctx.config, summary, 'Save the changes', confirm, {
+          cancelled: 'Cancelled. Nothing was changed.',
+          notYet: 'Not changed yet.',
         })
-        if (reply) {
-          if (!reply.accepted || reply.answers.confirm !== true) {
-            return textResult('Cancelled. Nothing was changed.')
-          }
-        } else if (confirm !== true) {
-          return textResult(
-            `Not changed yet.\n${summary}\nShow this to the user. If they agree, repeat the request with confirm set to true.`,
-          )
-        }
+        if (stop) return stop
 
         const { body } = await ctx.client.patch<Category>(`/categories/${category.id}`, {
           body: {
