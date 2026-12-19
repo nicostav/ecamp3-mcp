@@ -8,6 +8,23 @@ const ENTITIES: Record<string, string> = {
 }
 
 /**
+ * Remove every remaining tag. One pass is not enough: removing the inner tag of `<<b>script>`
+ * leaves a new `<script>`, so repeat until nothing changes. When no complete tag is left, a
+ * remaining `<` has no `>` after it: that is an unterminated tag, which a browser would also read
+ * to the end of the text, so everything from there on is dropped. The result never contains `<`.
+ * (eCamp stores a literal `<` as `&lt;`.)
+ */
+function stripTags(text: string): string {
+  let current = text
+  for (;;) {
+    const next = current.replace(/<[^<>]*>/g, '')
+    if (next === current) break
+    current = next
+  }
+  return current.replace(/<[\s\S]*$/, '')
+}
+
+/**
  * The HTML eCamp stores is purified to simple markup (p, strong, em, ul/ol/li, br, headings, links).
  * Convert it to Markdown for the model. Unknown tags are dropped; entities are decoded last so
  * that escaped markup stays text.
@@ -22,7 +39,7 @@ export function htmlToMarkdown(html: string): string {
     return `\n\n${items}\n`
   }
 
-  return html
+  const converted = html
     .replace(/\r/g, '')
     .replace(/<(strong|b)>([\s\S]*?)<\/\1>/gi, '**$2**')
     .replace(/<(em|i)>([\s\S]*?)<\/\1>/gi, '*$2*')
@@ -35,7 +52,8 @@ export function htmlToMarkdown(html: string): string {
     .replace(/<ol[^>]*>([\s\S]*?)<\/ol>/gi, list(true))
     .replace(/<ul[^>]*>([\s\S]*?)<\/ul>/gi, list(false))
     .replace(/<\/?p[^>]*>/gi, '\n\n')
-    .replace(/<[^>]+>/g, '')
+
+  return stripTags(converted)
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (entity) => ENTITIES[entity] ?? entity)
     .replace(/[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
