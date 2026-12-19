@@ -24,6 +24,13 @@ describe('htmlToMarkdown', () => {
     expect(htmlToMarkdown('<p>a &amp; b &lt;script&gt;</p>')).toBe('a & b <script>')
   })
 
+  it('does not rebuild a tag from nested or unclosed markup', () => {
+    expect(htmlToMarkdown('<<script>script>alert(1)<</script>/script>')).toBe('alert(1)')
+    expect(htmlToMarkdown('<p>a</p><scr<b>ipt>x')).toBe('a\n\nx')
+    expect(htmlToMarkdown('<p>text</p><script')).toBe('text')
+    expect(htmlToMarkdown('<p>1 &lt; 2 and 3 &gt; 2</p>')).toBe('1 < 2 and 3 > 2')
+  })
+
   it('returns an empty string for empty content', () => {
     expect(htmlToMarkdown('')).toBe('')
     expect(htmlToMarkdown('<p></p>')).toBe('')
